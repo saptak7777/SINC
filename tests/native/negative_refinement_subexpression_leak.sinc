@@ -1,8 +1,16 @@
 // COMPILE_ERROR: 15
 // Test: Sub-expression addition inside array index must not leak sub-operand bound
-fn main() [
-    buf:64 = 0;
+extern fn mmap!();
+
+fn main!() [
+    raw_p = mmap!(0, 4096, 3, 34, -1, 0);
+    if (raw_p < 1) [
+        ret 1;
+    ]
+    raw [
+        buf:64@ = raw_p;
+    ]
     i:8 = 3;
-    val = buf@[1000 + i];
+    val = buf@[(1000 + i)];
     ret val;
 ]

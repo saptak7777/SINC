@@ -1,12 +1,6 @@
 extern fn mmap!();
 
-fn bench_soa!() [
-    arena = mmap!(0, 262144, 3, 34, -1, 0);
-    pos_x = arena;
-    vel_x = arena + 65536;
-    pos_y = arena + 131072;
-    vel_y = arena + 196608;
-
+fn bench_soa_kernel!(pos_x:8192@, vel_x:8192@, pos_y:8192@, vel_y:8192@) [
     // Initialize 8192 particles across 4 columnar SoA streams
     loop (i:8192 = 0 .. 8192) [
         pos_x@[i * 8] = i;
@@ -26,4 +20,15 @@ fn bench_soa!() [
     // Checksum: boundary particles reduction
     checksum = pos_x@[0] + pos_x@[8191 * 8] + pos_y@[0] + pos_y@[8191 * 8];
     ret checksum & 255;
+]
+
+fn bench_soa!() [
+    arena = mmap!(0, 262144, 3, 34, -1, 0);
+    raw [
+        pos_x:8192@ = arena;
+        vel_x:8192@ = arena + 65536;
+        pos_y:8192@ = arena + 131072;
+        vel_y:8192@ = arena + 196608;
+    ]
+    ret bench_soa_kernel!(pos_x, vel_x, pos_y, vel_y);
 ]

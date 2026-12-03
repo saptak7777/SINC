@@ -1,0 +1,81 @@
+// EXPECT: 42
+// Test: Prefix scans, geometric acc = acc + acc, and mid-loop acc escapes stay scalar & exact
+extern fn mmap!();
+
+fn test_prefix!(a, b) [
+    acc = 0;
+    loop (j:16 = 0 .. 16) [
+        acc = acc + a@[j];
+        b@[j] = acc;
+    ]
+    // a[j]=1 -> b[0]=1 .. b[15]=16
+    if ((b@[0] != 1) | (b@[1] != 2) | (b@[15] != 16)) [
+        ret 1;
+    ]
+    acc2 = 10;
+    loop (k:16 = 0 .. 16) [
+        b@[k] = acc2;
+        acc2 = acc2 + a@[k];
+    ]
+    if ((b@[0] != 10) | (b@[1] != 11) | (b@[15] != 25)) [
+        ret 2;
+    ]
+    ret 0;
+]
+
+fn test_recurrence_and_escape!(a) [
+    // Geometric doubling: 1 * 2^16 = 65536
+    g = 1;
+    loop (i:16 = 0 .. 16) [
+        g = g + g;
+    ]
+    if (g != 65536) [
+        ret 3;
+    ]
+    // Non-reduction escape inside loop body
+    acc = 0;
+    out_x = 0;
+    loop (j:16 = 0 .. 16) [
+        acc = acc + a@[j];
+        out_x = acc + 1;
+    ]
+    if ((acc != 16) | (out_x != 17)) [
+        ret 4;
+    ]
+    // Mid-loop overwrite of accumulator
+    ov = 3;
+    loop (m:16 = 0 .. 16) [
+        ov = ov + a@[m];
+        ov = 5;
+    ]
+    if (ov != 5) [
+        ret 5;
+    ]
+    // Subtract with acc on RHS (term - acc)
+    sub_r = 1;
+    loop (n:16 = 0 .. 16) [
+        sub_r = 10 - sub_r;
+    ]
+    // 1 -> 9 -> 1 -> ... (16 steps = 1)
+    if (sub_r != 1) [
+        ret 6;
+    ]
+    ret 0;
+]
+
+fn main!() [
+    a = mmap!(0, 4096, 3, 34, -1, 0);
+    b = mmap!(0, 4096, 3, 34, -1, 0);
+    loop (i:16 = 0 .. 16) [
+        a@[i] = 1;
+    ]
+    rc1 = test_prefix!(a, b);
+    if (rc1 != 0) [
+        ret rc1;
+    ]
+    rc2 = test_recurrence_and_escape!(a);
+    if (rc2 != 0) [
+        ret rc2;
+    ]
+    ret 42;
+]

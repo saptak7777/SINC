@@ -1,0 +1,45 @@
+// EXPECT: 42
+// Regression (Bugs 1-4): Stateful secondary counter patterns fall back safely to exact scalar execution
+extern fn mmap!();
+
+fn main!() [
+    buf = mmap!(0, 4096, 3, 34, -1, 0);
+
+    // Post-increment store: k = k + 3 before buf@[i] = k
+    acc = 0;
+    k = 10;
+    loop (i:16 = 0 .. 16) [
+        acc = acc + 1;
+        k = k + 3;
+        buf@[i] = k;
+    ]
+    if ((buf@[0] != 13) | (buf@[1] != 16) | (buf@[15] != 58) | (k != 58)) [
+        ret 1;
+    ]
+
+    // Same k reused with different step + invariant read in next loop
+    acc2 = 0;
+    loop (j:16 = 0 .. 16) [
+        buf@[j] = buf@[j] + k;
+        acc2 = acc2 + 2;
+        k = k + 5;
+    ]
+    if ((buf@[0] != 71) | (buf@[1] != 79) | (buf@[15] != 191) | (k != 138)) [
+        ret 2;
+    ]
+
+    // Multiple updates + subtraction recurrence
+    m = 100;
+    acc3 = 0;
+    loop (n:16 = 0 .. 16) [
+        buf@[n] = m;
+        acc3 = acc3 + 1;
+        m = m - 2;
+        m = m - 1;
+    ]
+    if ((buf@[0] != 100) | (buf@[1] != 97) | (buf@[15] != 55) | (m != 52)) [
+        ret 3;
+    ]
+    ret 42;
+]
+

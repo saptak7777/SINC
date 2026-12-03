@@ -1,0 +1,451 @@
+// ==========================================
+// steel/sys/mtlc.sinc
+// MTLC Quarantined Linux Topology, Loader & Thread HAL
+// ==========================================
+
+fn mtlc_hal_pause!() [
+    ret cpu_pause!();
+]
+
+fn mtlc_hal_fence!() [
+    ret cpu_mfence!();
+]
+
+fn mtlc_hal_wake!(epoch_ptr, nwake) [
+    ret futex!(epoch_ptr, FUTEX_WAKE_PRIVATE, nwake, 0);
+]
+
+fn mtlc_hal_wait_idle!(epoch_ptr, expected) [
+    ret futex!(epoch_ptr, FUTEX_WAIT_PRIVATE, expected, 0);
+]
+
+fn mtlc_hal_call_tile!(entry_ptr, a0, a1, a2, a3, a4) [
+    ret call_entry!(entry_ptr, a0, a1, a2, a3, a4);
+]
+
+fn mtlc_hal_fail!(code) [
+    sys_exit_group!(code);
+    ret 0;
+]
+
+fn mtlc_cpuset_has!(set, cpu) [
+    ret (set@[(cpu >> 6)] >> (cpu & 63)) & 1;
+]
+
+fn mtlc_cpuset_set!(set, cpu) [
+    w = cpu >> 6;
+    set@[w] = set@[w] | (1 << (cpu & 63));
+    ret 0;
+]
+
+fn mtlc_write_sib_path!(path_buf, cpu) [
+    path_buf@[0] = 8531335224086852399;
+    path_buf@[1] = 8320808434180383593;
+    path_buf@[2] = 3419763063357531508;
+    path_buf@[3] = 7696483;
+    pos = 27;
+    if (!(cpu < 100)) [
+        d2 = cpu / 100;
+        d1 = (cpu / 10) - (d2 * 10);
+        d0 = cpu - ((d2 * 100) + (d1 * 10));
+        path_buf@[(pos) * 1] = 48 + d2;
+        path_buf@[(pos + 1) * 1] = 48 + d1;
+        path_buf@[(pos + 2) * 1] = 48 + d0;
+        pos = 30;
+    ] else [
+        if (!(cpu < 10)) [
+            d1 = cpu / 10;
+            d0 = cpu - (d1 * 10);
+            path_buf@[(pos) * 1] = 48 + d1;
+            path_buf@[(pos + 1) * 1] = 48 + d0;
+            pos = 29;
+        ] else [
+            path_buf@[(pos) * 1] = 48 + cpu;
+            pos = 28;
+        ]
+    ]
+    tail = path_buf + pos;
+    tail@[0] = 7453295134204982319;
+    tail@[1] = 7233174018586849145;
+    tail@[2] = 7453010347573211999;
+    tail@[3] = 128039038771059;
+    ret pos + 30;
+]
+
+fn mtlc_parse_siblings!(sib_buf, sib_len, sib_out) [
+    cur = 0;
+    has = 0;
+    r_start = -1;
+    cnt = 0;
+    total = sib_len + 1;
+    loop (idx = 0 .. total) [
+        ch = 10;
+        if (idx < sib_len) [
+            ch = sib_buf@[(idx) * 1];
+        ]
+        if ((!(ch < 48)) & (ch < 58)) [
+            cur = (cur * 10) + (ch - 48);
+            has = 1;
+        ] else [
+            if (ch == 45) [
+                if ((has == 0) | (r_start != -1)) [
+                    ret -1;
+                ]
+                r_start = cur;
+                cur = 0;
+                has = 0;
+            ] else [
+                if (has != 0) [
+                    if (r_start != -1) [
+                        if (cur < r_start) [
+                            ret -1;
+                        ]
+                        n_el = (cur - r_start) + 1;
+                        loop (k = 0 .. n_el) [
+                            if (cnt < 4) [
+                                sib_out@[cnt] = r_start + k;
+                            ]
+                            cnt = cnt + 1;
+                        ]
+                        r_start = -1;
+                    ] else [
+                        if (cnt < 4) [
+                            sib_out@[cnt] = cur;
+                        ]
+                        cnt = cnt + 1;
+                    ]
+                    cur = 0;
+                    has = 0;
+                ] else [
+                    if (r_start != -1) [
+                        ret -1;
+                    ]
+                ]
+            ]
+        ]
+    ]
+    ret cnt;
+]
+
+fn mtlc_discover_smt!(mask, pair_cpus_out, phys_cores_out, arena) [
+    used = arena_alloc_words!(arena, MTLC_CPUSET_WORDS);
+    path_buf = arena_alloc_words!(arena, 16);
+    sib_buf = arena_alloc_words!(arena, 16);
+    sib_vals = arena_alloc_words!(arena, 4);
+    if (sib_vals == 0) [
+        ret MTLC_ERR_FAIL;
+    ]
+    loop (w:16 = 0 .. MTLC_CPUSET_WORDS) [
+        used@[w] = 0;
+    ]
+    pairs = 0;
+    loop (cpu:256 = 0 .. MTLC_MAX_CPUS) [
+        if ((mtlc_cpuset_has!(mask, cpu) != 0) & (mtlc_cpuset_has!(used, cpu) == 0)) [
+            mtlc_write_sib_path!(path_buf, cpu);
+            fd = sys_open_read!(path_buf);
+            if (fd < 0) [
+                ret MTLC_ERR_FAIL;
+            ]
+            nread = sys_read!(fd, sib_buf, 120);
+            sys_close!(fd);
+            if (!(0 < nread)) [
+                ret MTLC_ERR_FAIL;
+            ]
+            if (mtlc_parse_siblings!(sib_buf, nread, sib_vals) != 2) [
+                ret MTLC_ERR_NOT_SMT;
+            ]
+            s0 = sib_vals@[0];
+            s1 = sib_vals@[1];
+            if ((s0 == s1) | (s0 < 0) | (s1 < 0) | (!(s0 < MTLC_MAX_CPUS)) | (!(s1 < MTLC_MAX_CPUS))) [
+                ret MTLC_ERR_NOT_SMT;
+            ]
+            if (s1 < s0) [
+                tmp = s0;
+                s0 = s1;
+                s1 = tmp;
+            ]
+            if ((mtlc_cpuset_has!(mask, s0) == 0) | (mtlc_cpuset_has!(mask, s1) == 0)) [
+                ret MTLC_ERR_NOT_SMT;
+            ]
+            if ((mtlc_cpuset_has!(used, s0) != 0) | (mtlc_cpuset_has!(used, s1) != 0)) [
+                ret MTLC_ERR_FAIL;
+            ]
+            if (!(((pairs << 1) + 1) < MTLC_MAX_WORKERS)) [
+                ret MTLC_ERR_FAIL;
+            ]
+            mtlc_cpuset_set!(used, s0);
+            mtlc_cpuset_set!(used, s1);
+            pair_cpus_out@[(pairs << 1)] = s0;
+            pair_cpus_out@[((pairs << 1) + 1)] = s1;
+            pairs = pairs + 1;
+        ]
+    ]
+    if (pairs == 0) [
+        ret MTLC_ERR_NOT_SMT;
+    ]
+    phys_cores_out@[0] = pairs;
+    ret MTLC_OK;
+]
+
+fn mtlc_load_worker!(safe_path, meta_out, arena) [
+    hdr = arena_alloc_words!(arena, 8);
+    if (hdr == 0) [
+        ret MTLC_ERR_FAIL;
+    ]
+    fd = sys_open_read!(safe_path);
+    if (fd < 0) [
+        ret MTLC_ERR_FAIL;
+    ]
+    if (sys_read!(fd, hdr, 64) != 64) [
+        sys_close!(fd);
+        ret MTLC_ERR_FAIL;
+    ]
+    magic_ver = hdr@[0];
+    code_len = hdr@[1];
+    main_off = hdr@[2];
+    align = hdr@[3];
+    if (((magic_ver & 4294967295) != MTLC_SAFE_MAGIC) | ((magic_ver >> 32) != MTLC_SAFE_VERSION) | (align != MTLC_SAFE_ALIGN)) [
+        sys_close!(fd);
+        ret MTLC_ERR_FAIL;
+    ]
+    if ((!(0 < code_len)) | (MTLC_MAX_CODE_BYTES < code_len) | (main_off < 0) | (!(main_off < code_len))) [
+        sys_close!(fd);
+        ret MTLC_ERR_FAIL;
+    ]
+    w4 = hdr@[4];
+    fn_eff = w4 & 255;
+    has_raw = (w4 >> 8) & 1;
+    w_mask = (w4 >> 16) & 255;
+    param_cnt = (w4 >> 24) & 255;
+    if ((has_raw != 0) | (2 < fn_eff) | (param_cnt != 5) | ((w_mask & -2) != 0)) [
+        sys_close!(fd);
+        ret MTLC_ERR_FAIL;
+    ]
+    h_mask = 0;
+    loop (pi:5 = 0 .. 5) [
+        p32 = (hdr@[(5 + (pi >> 1))] >> ((pi & 1) * 32)) & 4294967295;
+        cap = p32 & 268435455;
+        is_h = (p32 >> 28) & 1;
+        if ((is_h != 0) & ((cap == 0) | (pi == 4))) [
+            sys_close!(fd);
+            ret MTLC_ERR_FAIL;
+        ]
+        if (pi < 4) [
+            meta_out@[(4 + pi)] = cap;
+            h_mask = h_mask | (is_h << pi);
+        ]
+    ]
+    if (((w_mask & 1) != 0) & (((h_mask & 1) == 0) | (meta_out@[4] == 0) | ((meta_out@[4] & 7) != 0))) [
+        sys_close!(fd);
+        ret MTLC_ERR_FAIL;
+    ]
+    meta_out@[3] = w_mask;
+    meta_out@[8] = h_mask;
+    total_size = MTLC_PAGE_SIZE + (((code_len + MTLC_PAGE_MASK) >> 12) << 12);
+    mem = sys_mmap_dyn!(total_size);
+    if (mem < 0) [
+        sys_close!(fd);
+        ret MTLC_ERR_FAIL;
+    ]
+    emit_reverse_thunk_table!(mem, (MTLC_PAGE_SIZE - MTLC_THUNK_BYTES) >> 3);
+    code_dst = mem + MTLC_PAGE_SIZE;
+    n = sys_read!(fd, code_dst, code_len);
+    sys_close!(fd);
+    if (n != code_len) [
+        sys_munmap!(mem, total_size);
+        ret MTLC_ERR_FAIL;
+    ]
+    if (sys_mprotect!(mem, total_size, MTLC_PROT_RX) < 0) [
+        sys_munmap!(mem, total_size);
+        ret MTLC_ERR_FAIL;
+    ]
+    meta_out@[0] = code_dst + main_off;
+    meta_out@[1] = mem;
+    meta_out@[2] = total_size;
+    ret MTLC_OK;
+]
+
+fn mtlc_pin!(cpu_id, mask_buf) [
+    loop (w:16 = 0 .. MTLC_CPUSET_WORDS) [
+        mask_buf@[w] = 0;
+    ]
+    target_w = cpu_id >> 6;
+    target_bit = 1 << (cpu_id & 63);
+    mask_buf@[target_w] = target_bit;
+    if (sys_sched_setaffinity!(0, MTLC_CPUSET_BYTES, mask_buf) < 0) [
+        ret MTLC_ERR_FAIL;
+    ]
+    if (sys_sched_getaffinity!(0, MTLC_CPUSET_BYTES, mask_buf) < 0) [
+        ret MTLC_ERR_FAIL;
+    ]
+    if (mask_buf@[target_w] != target_bit) [
+        ret MTLC_ERR_FAIL;
+    ]
+    ret MTLC_OK;
+]
+
+fn mtlc_wait_ctid_zero!(ctid_ptr) [
+    loop (iter = 0 .. 1000000000) [
+        cur = ctid_ptr@[0] & 4294967295;
+        if (cur == 0) [
+            ret MTLC_OK;
+        ]
+        sys_futex_wait!(ctid_ptr, cur);
+    ]
+    ret MTLC_ERR_FAIL;
+]
+
+fn mtlc_wait_init_ack!(slot_ptr) [
+    ack_ptr = slot_ptr + (MTLC_SLOT_INIT_ACK << 3);
+    loop (iter = 0 .. 1000000000) [
+        ack = slot_ptr.MTLC_SLOT_INIT_ACK;
+        if (ack != 0) [
+            ret ack;
+        ]
+        sys_futex_wait_priv!(ack_ptr, 0);
+    ]
+    ret MTLC_ERR_FAIL;
+]
+
+fn mtlc_worker_init!(slot_ptr) [
+    rc = mtlc_pin!(slot_ptr.MTLC_SLOT_CPU, slot_ptr + (MTLC_SLOT_MASK << 3));
+    if (rc < 0) [
+        slot_ptr.MTLC_SLOT_INIT_ACK = rc;
+    ] else [
+        slot_ptr.MTLC_SLOT_INIT_ACK = 1;
+    ]
+    mtlc_hal_fence!();
+    mtlc_hal_wake!(slot_ptr + (MTLC_SLOT_INIT_ACK << 3), 1);
+    ret rc;
+]
+
+fn mtlc_destroy!(hdr) [
+    launched = hdr.MTLC_LAUNCHED;
+    slots = hdr.MTLC_SLOTS_PTR;
+    hdr.MTLC_EPOCH = MTLC_EPOCH_SHUTDOWN;
+    mtlc_hal_fence!();
+    if (1 < launched) [
+        mtlc_hal_wake!(hdr + (MTLC_EPOCH << 3), launched - 1);
+        loop (i = 1 .. launched) [
+            slot_ptr = slots + ((i << MTLC_SLOT_SHIFT) << 3);
+            mtlc_wait_ctid_zero!(slot_ptr + (MTLC_SLOT_CTID << 3));
+        ]
+    ]
+    sys_sched_setaffinity!(0, MTLC_CPUSET_BYTES, hdr + (MTLC_SAVED_MASK << 3));
+    safe_base = hdr.MTLC_SAFE_BASE;
+    if (safe_base != 0) [
+        sys_munmap!(safe_base, hdr.MTLC_SAFE_SIZE);
+        hdr.MTLC_SAFE_BASE = 0;
+    ]
+    ret MTLC_OK;
+]
+
+fn mtlc_worker_loop!(hdr, slot_ptr) [
+    if (mtlc_worker_init!(slot_ptr) < 0) [
+        ret MTLC_ERR_FAIL;
+    ]
+    tid = slot_ptr.MTLC_SLOT_TID;
+    last_epoch = 0;
+    loop (round_iter = 0 .. 1000000000) [
+        epoch = mtlc_worker_wait!(slot_ptr, last_epoch);
+        if (epoch == 0) [
+            ret 0;
+        ]
+        res = mtlc_dispatch_tile!(hdr, tid);
+        mtlc_worker_done!(slot_ptr, epoch, res);
+        last_epoch = epoch;
+    ]
+    ret 0;
+]
+
+fn mtlc_spawn_worker!(flags, stk_top, ctid_ptr, slot_ptr) [
+    rc = clone!(flags, stk_top, ctid_ptr, slot_ptr);
+    if (rc == 0) [
+        sp = get_argv!();
+        mtlc_worker_loop!(sp.MTLC_SLOT_POOL, sp);
+        sys_exit!(0);
+    ]
+    ret rc;
+]
+
+fn mtlc_create!(arena, worker_safe_path) [
+    raw_hdr = arena_alloc_words!(arena, MTLC_HDR_WORDS + 8);
+    pair_cpus = arena_alloc_words!(arena, MTLC_MAX_WORKERS);
+    phys_out = arena_alloc_words!(arena, 1);
+    meta = arena_alloc_words!(arena, 9);
+    if ((raw_hdr == 0) | (pair_cpus == 0) | (phys_out == 0) | (meta == 0)) [
+        ret MTLC_ERR_FAIL;
+    ]
+    hdr = (raw_hdr + 63) & -64;
+    loop (h:48 = 0 .. MTLC_HDR_WORDS) [
+        hdr@[h] = 0;
+    ]
+    saved_mask = hdr + (MTLC_SAVED_MASK << 3);
+    if (sys_sched_getaffinity!(0, MTLC_CPUSET_BYTES, saved_mask) < 0) [
+        ret MTLC_ERR_FAIL;
+    ]
+    topo_rc = mtlc_discover_smt!(saved_mask, pair_cpus, phys_out, arena);
+    if (topo_rc < 0) [
+        ret topo_rc;
+    ]
+    p_cnt = phys_out@[0];
+    w_cnt = p_cnt << 1;
+    slot_words = w_cnt << MTLC_SLOT_SHIFT;
+    stack_words = (w_cnt - 1) * MTLC_STACK_WORDS;
+    raw_mem = arena_alloc_words!(arena, slot_words + stack_words + 8);
+    if (raw_mem == 0) [
+        ret MTLC_ERR_FAIL;
+    ]
+    slots = (raw_mem + 63) & -64;
+    loop (s = 0 .. slot_words) [
+        slots@[s] = 0;
+    ]
+    if (mtlc_load_worker!(worker_safe_path, meta, arena) < 0) [
+        ret MTLC_ERR_FAIL;
+    ]
+    hdr.MTLC_PHYS_CORES = p_cnt;
+    hdr.MTLC_THREADS = w_cnt;
+    hdr.MTLC_SLOTS_PTR = slots;
+    hdr.MTLC_CPUS_PTR = pair_cpus;
+    hdr.MTLC_ENTRY_PTR = meta@[0];
+    hdr.MTLC_SAFE_BASE = meta@[1];
+    hdr.MTLC_SAFE_SIZE = meta@[2];
+    hdr.MTLC_WRITE_MASK = meta@[3];
+    hdr.MTLC_CAP0 = meta@[4];
+    hdr.MTLC_CAP1 = meta@[5];
+    hdr.MTLC_CAP2 = meta@[6];
+    hdr.MTLC_CAP3 = meta@[7];
+    hdr.MTLC_H_MASK = meta@[8];
+    hdr.MTLC_LAUNCHED = 1;
+    slots.MTLC_SLOT_POOL = hdr;
+    slots.MTLC_SLOT_TID = 0;
+    slots.MTLC_SLOT_CPU = pair_cpus@[0];
+    stacks_base = slots + (slot_words << 3);
+    loop (i = 1 .. w_cnt) [
+        slot_ptr = slots + ((i << MTLC_SLOT_SHIFT) << 3);
+        slot_ptr.MTLC_SLOT_POOL = hdr;
+        slot_ptr.MTLC_SLOT_TID = i;
+        slot_ptr.MTLC_SLOT_CPU = pair_cpus@[i];
+        slot_ptr.MTLC_SLOT_CTID = 1;
+        stk_top = stacks_base + (i * MTLC_STACK_BYTES);
+        mtlc_hal_fence!();
+        if (mtlc_spawn_worker!(CLONE_THREADS_FLAGS, stk_top, slot_ptr + (MTLC_SLOT_CTID << 3), slot_ptr) < 0) [
+            mtlc_destroy!(hdr);
+            ret MTLC_ERR_FAIL;
+        ]
+        hdr.MTLC_LAUNCHED = i + 1;
+    ]
+    loop (i = 1 .. w_cnt) [
+        slot_ptr = slots + ((i << MTLC_SLOT_SHIFT) << 3);
+        ack = mtlc_wait_init_ack!(slot_ptr);
+        if (!(0 < ack)) [
+            mtlc_destroy!(hdr);
+            ret MTLC_ERR_FAIL;
+        ]
+    ]
+    if (mtlc_pin!(pair_cpus@[0], slots + (MTLC_SLOT_MASK << 3)) < 0) [
+        mtlc_destroy!(hdr);
+        ret MTLC_ERR_FAIL;
+    ]
+    ret hdr;
+]

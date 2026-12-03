@@ -38,7 +38,7 @@ fn bitset_clear!(words, bit_idx) [
     ret 0;
 ]
 
-fn bitset_test(words, bit_idx) [
+fn bitset_test!(words, bit_idx) [
     w_idx = bit_idx >> 6;
     b_idx = bit_idx & 63;
     ret (words@[w_idx] >> b_idx) & 1;
@@ -105,10 +105,10 @@ fn main!() [
     bitset_intersect!(bs_and, bs2, 2);
     
     val = 0;
-    if (bitset_test(bs_and, 5) == 1) [ val = val + 100; ]
-    if (bitset_test(bs_and, 63) == 0) [ val = val + 20; ]
-    if (bitset_test(bs_and, 70) == 0) [ val = val + 15; ]
-    if (bitset_test(bs_and, 80) == 0) [ val = val + 12; ]
+    if (bitset_test!(bs_and, 5) == 1) [ val = val + 100; ]
+    if (bitset_test!(bs_and, 63) == 0) [ val = val + 20; ]
+    if (bitset_test!(bs_and, 70) == 0) [ val = val + 15; ]
+    if (bitset_test!(bs_and, 80) == 0) [ val = val + 12; ]
     
     ret val;
 ]

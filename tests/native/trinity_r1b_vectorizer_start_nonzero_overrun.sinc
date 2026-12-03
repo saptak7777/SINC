@@ -1,0 +1,20 @@
+// EXPECT: 11
+// Test R1b: Non-zero-start loop does not overrun past end bound under vectorization
+extern fn mmap!();
+
+fn main!() [
+    raw_p = mmap!(0, 4096, 3, 34, -1, 0);
+    if (raw_p < 1) [
+        ret 1;
+    ]
+    raw [
+        arr:32@ = raw_p;
+    ]
+    loop (k:32 = 16 .. 24) [
+        arr@[k] = 11;
+    ]
+    loop (i:16 = 4 .. 16) [
+        arr@[i] = 99;
+    ]
+    ret arr@[16];
+]

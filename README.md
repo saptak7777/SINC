@@ -5,7 +5,9 @@
 
 **SINC** is an experimental, self-hosted systems language and compiler that compiles directly to x86-64 machine code with zero external dependencies (no libc, no LLVM, no external assembler or linker).
 
-Built to explore **Speed, Safety, and Simplicity (SSS)**—checking side effects, pointer ownership, and buffer bounds at compile time while keeping the entire compiler small enough (~4,200 lines of SINC, ~71 KB binary, ~4 ms self-build) for one person to understand end to end.
+Built to explore **Speed, Safety, and Simplicity (SSS)**—checking side effects, pointer ownership, and buffer bounds at compile time while keeping the entire compiler small enough (`3,705` lines of SINC, **`~75 KB`** `sinc.elf` binary, `~4 ms` self-build) for one person to understand end to end.
+
+*(Release `v0.0.2`: Trinity safety + recursive Pratt parser + `.safe v2` capability certificates + MTLC 1:1 SMT multicore runtime — see [Chapter 17](manual/ch17_mtlc_multicore.md).)*
 
 ---
 
@@ -108,7 +110,7 @@ bash tests/staff/test_staff.sh
 | Metric | Measurement (Intel Core i5-11400F) |
 | :--- | :--- |
 | **Self-Hosting Bootstrap Time** | **~4–5.5 ms** wall-clock / **~3.4 ms** CPU user time (full compiler self-compilation) |
-| **Compiler Binary Size** | **~71 KB** (Standalone ELF) |
+| **Compiler Binary Size** | **~75 KB** (`76,852 B` standalone `bin/sinc.elf`, **3,705 LOC** in `sinc/`) |
 | **Compile Throughput** | **~1,000,000 LOC/s** (CPU user time) / **~780,000 LOC/s** (wall-clock) |
 | **Runtime & Build Dependencies** | **0** (Linux x86-64 kernel only — zero libc, zero LLVM, zero external assembler/linker) |
 | **Bootstrap Verification** | **100% Deterministic (`stage2 == stage3` bitwise identical)** |

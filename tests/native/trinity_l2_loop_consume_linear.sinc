@@ -1,0 +1,24 @@
+// COMPILE_ERROR: 3
+// Test L2: Consuming an outer linear handle inside a loop body is rejected
+extern fn mmap!();
+
+fn consume!(p~:8@) [
+    ret p@[0];
+]
+
+fn main!() [
+    raw_p = mmap!(0, 4096, 3, 34, -1, 0);
+    if (raw_p < 1) [
+        ret 1;
+    ]
+    raw [
+        buf:8@ = raw_p;
+    ]
+    buf@[0] = 11;
+    acc = 0;
+    n = 4;
+    loop (i:8 = 0 .. n) [
+        acc = acc + consume!(buf~);
+    ]
+    ret acc;
+]

@@ -360,7 +360,7 @@ fn slim_audit_statements!(arena, src_tape, tape_len, diag_buf, sym_reg) [
                             foff = fi * FUNC_REC_WORDS;
                             f_ptr = func_table@[(foff + FUNC_REC_PTR)];
                             f_len = func_table@[(foff + FUNC_REC_LEN)];
-                            if (slim_names_match(f_ptr, f_len, id_ptr, id_len) == 1) [
+                            if (slim_names_match!(f_ptr, f_len, id_ptr, id_len) == 1) [
                                 func_table@[(foff + FUNC_REC_CALLED)] = 1;
                             ]
                         ]
@@ -444,7 +444,7 @@ fn slim_audit_statements!(arena, src_tape, tape_len, diag_buf, sym_reg) [
                             if (after_rhs < tape_len) [
                                 if (src_tape@[after_rhs * 1] == 59) [
                                     rhs_ptr = src_tape + rhs_pos;
-                                    if (slim_names_match(id_ptr, id_len, rhs_ptr, rhs_len) == 1) [
+                                    if (slim_names_match!(id_ptr, id_len, rhs_ptr, rhs_len) == 1) [
                                         diag_buf@[452] = curr_file;
                                         diag_emit_tag!(diag_buf, TAG_FOSSIL, curr_line, id_ptr, id_len);
                                         violations = violations + 1;
@@ -457,11 +457,11 @@ fn slim_audit_statements!(arena, src_tape, tape_len, diag_buf, sym_reg) [
                         if ((apos + 3) < tape_len) [
                             if ((src_tape@[(apos + 0) * 1] == 61) & (src_tape@[(apos + 1) * 1] == 32) & (src_tape@[(apos + 2) * 1] == 48) & (src_tape@[(apos + 3) * 1] == 59)) [
                                 if ((last_zero_len > 0) & ((curr_line - last_zero_line) < 2)) [
-                                    is_same = slim_names_match(id_ptr, id_len, last_zero_ptr, last_zero_len);
+                                    is_same = slim_names_match!(id_ptr, id_len, last_zero_ptr, last_zero_len);
                                     if (is_same == 0) [
-                                        pref_len = slim_common_prefix_len(id_ptr, id_len, last_zero_ptr, last_zero_len);
+                                        pref_len = slim_common_prefix_len!(id_ptr, id_len, last_zero_ptr, last_zero_len);
                                         if (pref_len > 3) [
-                                            is_slice = slim_is_slice_pair(id_ptr, id_len, last_zero_ptr, last_zero_len);
+                                            is_slice = slim_is_slice_pair!(id_ptr, id_len, last_zero_ptr, last_zero_len);
                                             if (is_slice == 0) [
                                                 diag_buf@[452] = curr_file;
                                                 diag_emit_tag!(diag_buf, TAG_SPLINTER, curr_line, id_ptr, id_len);
@@ -627,7 +627,7 @@ fn slim_audit_wrappers!(arena, src_tape, tape_len, diag_buf, sym_reg) [
                                     ]
                                 ]
 
-                                is_entry = slim_is_entrypoint(fn_name_ptr, fn_name_len);
+                                is_entry = slim_is_entrypoint!(fn_name_ptr, fn_name_len);
 
                                 // Advance to '('
                                 to_par = 1;
@@ -916,7 +916,7 @@ fn slim_audit_wrappers!(arena, src_tape, tape_len, diag_buf, sym_reg) [
 
                                         // Wrapper validation
                                         if ((is_helper == 0) & (call_count == 1) & (arg_count == param_count)) [
-                                            is_ext = slim_is_extern(extern_table, extern_count, call_target_ptr, call_target_len);
+                                            is_ext = slim_is_extern!(extern_table, extern_count, call_target_ptr, call_target_len);
                                             if (is_ext == 0) [
                                                 args_match = 1;
                                                 loop (ck:16 = 0 .. param_count) [
@@ -926,7 +926,7 @@ fn slim_audit_wrappers!(arena, src_tape, tape_len, diag_buf, sym_reg) [
                                                     plen = param_table@[(poff + 1)];
                                                     aptr = arg_table@[(aoff + 0)];
                                                     alen = arg_table@[(aoff + 1)];
-                                                    if (slim_names_match(pptr, plen, aptr, alen) == 0) [
+                                                    if (slim_names_match!(pptr, plen, aptr, alen) == 0) [
                                                         args_match = 0;
                                                     ]
                                                 ]
@@ -1156,7 +1156,7 @@ fn slim_audit_scopes!(arena, src_tape, tape_len, diag_buf, sym_reg) [
                                     ]
                                 ]
 
-                                if (slim_names_match(var_ptr, var_len, ref_ptr, ref_len) == 1) [
+                                if (slim_names_match!(var_ptr, var_len, ref_ptr, ref_len) == 1) [
                                     // Check if this reference is a write (LHS) or a read (RHS/call/return)
                                     after_ref = scan_end + ref_len;
                                     ref_spa = 1;
@@ -1211,7 +1211,7 @@ fn slim_audit_scopes!(arena, src_tape, tape_len, diag_buf, sym_reg) [
                                                                     ]
                                                                 ]
                                                             ]
-                                                            if (slim_names_match(var_ptr, var_len, r_id_ptr, r_id_len) == 1) [
+                                                            if (slim_names_match!(var_ptr, var_len, r_id_ptr, r_id_len) == 1) [
                                                                 rhs_read = 1;
                                                             ]
                                                             rhs_pos = rhs_pos + r_id_len;
@@ -1267,7 +1267,7 @@ fn slim_audit_scopes!(arena, src_tape, tape_len, diag_buf, sym_reg) [
                                         ]
                                     ]
 
-                                    if (slim_names_match(var_ptr, var_len, b_ref_ptr, b_ref_len) == 1) [
+                                    if (slim_names_match!(var_ptr, var_len, b_ref_ptr, b_ref_len) == 1) [
                                         b_after = back_pos + b_ref_len;
                                         b_spa = 1;
                                         loop (bsp:32 = 0 .. 32) [

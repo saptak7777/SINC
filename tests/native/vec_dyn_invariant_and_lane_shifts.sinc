@@ -1,0 +1,44 @@
+// EXPECT: 42
+// REQUIRE_INSN: vpsllvq
+// Regression (A4): Dynamic loop-invariant & per-lane vector shifts use native vpsllvq/vpsravq
+extern fn mmap!();
+
+fn run_dyn_shifts!(a:16@, b:16@, c:16@, k) [
+    loop (i:16 = 0 .. 16) [
+        a@[i] = -(i + 1) * 16;
+        c@[i] = (i & 3) + 1;
+    ]
+    loop (i:16 = 0 .. 16) [
+        b@[i] = a@[i] >> k;
+    ]
+    if ((b@[0] != -2) | (b@[15] != -32)) [
+        ret 1;
+    ]
+    loop (i:16 = 0 .. 16) [
+        b@[i] = (i + 1) << c@[i];
+    ]
+    if ((b@[0] != 2) | (b@[1] != 8) | (b@[2] != 24) | (b@[3] != 64)) [
+        ret 2;
+    ]
+    loop (i:16 = 0 .. 16) [
+        b@[i] = a@[i] >> c@[i];
+    ]
+    if ((b@[0] != -8) | (b@[1] != -8) | (b@[2] != -6) | (b@[3] != -4)) [
+        ret 3;
+    ]
+    ret 42;
+]
+
+fn main!() [
+    k = 1;
+    loop (x:2 = 0 .. 1) [
+        k = 3;
+    ]
+    raw [
+        a:16@ = mmap!(0, 4096, 3, 34, -1, 0);
+        b:16@ = mmap!(0, 4096, 3, 34, -1, 0);
+        c:16@ = mmap!(0, 4096, 3, 34, -1, 0);
+    ]
+    ret run_dyn_shifts!(a, b, c, k);
+]
+

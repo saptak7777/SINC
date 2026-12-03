@@ -1,0 +1,25 @@
+// EXPECT: 42
+// Regression (p01): Outer variable overwritten in vector-candidate loop and read after must keep last scalar value
+extern fn mmap!();
+
+fn main!() [
+    a = mmap!(0, 4096, 3, 34, -1, 0);
+    x = 99;
+    loop (i:16 = 0 .. 16) [
+        x = i * 2 + 1;
+        a@[i] = x;
+    ]
+    if ((a@[0] != 1) | (a@[15] != 31) | (x != 31)) [
+        ret x & 255;
+    ]
+    y = 7;
+    loop (j:16 = 0 .. 16) [
+        a@[j] = j;
+        y = 13;
+    ]
+    if ((a@[15] != 15) | (y != 13)) [
+        ret y & 255;
+    ]
+    ret 42;
+]
+

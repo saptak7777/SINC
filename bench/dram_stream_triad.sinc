@@ -1,10 +1,6 @@
 extern fn mmap!();
 
-fn bench_dram_stream!() [
-    arena = mmap!(0, 16777216, 3, 34, -1, 0);
-    a = arena;
-    b = arena + 8388608;
-
+fn dram_stream_kernel!(a:1048576@, b:1048576@) [
     loop (i:1048576 = 0 .. 1048576) [
         a@[i * 8] = 1;
         b@[i * 8] = 2;
@@ -17,4 +13,13 @@ fn bench_dram_stream!() [
     ]
 
     ret a@[0] & 255;
+]
+
+fn bench_dram_stream!() [
+    arena = mmap!(0, 16777216, 3, 34, -1, 0);
+    raw [
+        a:1048576@ = arena;
+        b:1048576@ = arena + 8388608;
+    ]
+    ret dram_stream_kernel!(a, b);
 ]

@@ -4,7 +4,7 @@
 // Single Source of Truth Entrypoint
 // ==========================================
 
-fn slim_names_eq(ptr_a, len_a, ptr_b, len_b) [
+fn slim_names_eq!(ptr_a, len_a, ptr_b, len_b) [
     if (len_a != len_b) [ ret 0; ]
     loop (k:256 = 0 .. len_a) [
         if (ptr_a@[k * 1] != ptr_b@[k * 1]) [ ret 0; ]
@@ -12,7 +12,7 @@ fn slim_names_eq(ptr_a, len_a, ptr_b, len_b) [
     ret 1;
 ]
 
-fn slim_str_len(ptr) [
+fn slim_str_len!(ptr) [
     len = 0;
     stopped = 0;
     loop (k:1024 = 0 .. 1024) [
@@ -27,7 +27,7 @@ fn slim_str_len(ptr) [
     ret len;
 ]
 
-fn slim_parse_dec(ptr, len) [
+fn slim_parse_dec!(ptr, len) [
     val = 0;
     loop (i:32 = 0 .. len) [
         ch = ptr@[i * 1];
@@ -65,7 +65,7 @@ fn slim_load_tape!(arena, argc, argv, diag_buf, tape_info) [
     file_count = 0;
     tape_len = 0;
     target_path = argv@[2];
-    target_len = slim_str_len(target_path);
+    target_len = slim_str_len!(target_path);
     is_manifest = 0;
     if (target_len > 8) [
         off = target_len - 8;
@@ -160,7 +160,7 @@ fn slim_load_tape!(arena, argc, argv, diag_buf, tape_info) [
     ] else [
         loop (ai:1024 = 2 .. argc) [
             f_path = argv@[ai];
-            path_len = slim_str_len(f_path);
+            path_len = slim_str_len!(f_path);
             f_fd = sys_open_read!(f_path);
             if (f_fd < 0) [
                 diag_print_open_err!(diag_buf);
@@ -202,7 +202,7 @@ fn main!(argc, argv_ptr) [
 
     argv = get_argv!();
     subcmd_ptr = argv@[1];
-    subcmd_len = slim_str_len(subcmd_ptr);
+    subcmd_len = slim_str_len!(subcmd_ptr);
 
     // -----------------------------------------------------------------------
     // Command 1: 'check <source.sinc>' ('c'=99, 'h'=104, 'e'=101, 'c'=99, 'k'=107)
@@ -257,8 +257,8 @@ fn main!(argc, argv_ptr) [
             target_idx = 0;
             if (argc > 4) [
                 idx_str = argv@[4];
-                idx_len = slim_str_len(idx_str);
-                target_idx = slim_parse_dec(idx_str, idx_len);
+                idx_len = slim_str_len!(idx_str);
+                target_idx = slim_parse_dec!(idx_str, idx_len);
             ]
             m_res = slim_mutate_safe!(arena, in_path, out_path, target_idx);
             if (!(m_res > 0)) [
@@ -283,8 +283,8 @@ fn main!(argc, argv_ptr) [
             ]
 
             arg_str = argv@[2];
-            arg_len = slim_str_len(arg_str);
-            code = slim_parse_dec(arg_str, arg_len);
+            arg_len = slim_str_len!(arg_str);
+            code = slim_parse_dec!(arg_str, arg_len);
             res = slim_eval_mutant_result!(diag_buf, code, 0, 0);
             sys_exit!(res);
         ]
@@ -302,8 +302,8 @@ fn main!(argc, argv_ptr) [
             ]
 
             arg_str = argv@[2];
-            arg_len = slim_str_len(arg_str);
-            cnt = slim_parse_dec(arg_str, arg_len);
+            arg_len = slim_str_len!(arg_str);
+            cnt = slim_parse_dec!(arg_str, arg_len);
             res = slim_eval_trace!(diag_buf, cnt, 0, 0);
             sys_exit!(res);
         ]
@@ -321,12 +321,12 @@ fn main!(argc, argv_ptr) [
             ]
 
             c_str = argv@[2];
-            c_len = slim_str_len(c_str);
-            current_c = slim_parse_dec(c_str, c_len);
+            c_len = slim_str_len!(c_str);
+            current_c = slim_parse_dec!(c_str, c_len);
 
             b_str = argv@[3];
-            b_len = slim_str_len(b_str);
-            baseline_ceil = slim_parse_dec(b_str, b_len);
+            b_len = slim_str_len!(b_str);
+            baseline_ceil = slim_parse_dec!(b_str, b_len);
 
             res = slim_eval_bench!(diag_buf, current_c, baseline_ceil, 0, 0);
             sys_exit!(res);
@@ -335,4 +335,5 @@ fn main!(argc, argv_ptr) [
 
     diag_print_unknown_cmd!(diag_buf);
     sys_exit!(1);
+    ret 0;
 ]

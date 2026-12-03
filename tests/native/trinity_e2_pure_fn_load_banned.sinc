@@ -1,0 +1,13 @@
+// COMPILE_ERROR: 14
+// Test E2: Pointer dereference (@) inside pure fn is rejected
+fn pure_sum(arr, n) [
+    acc = 0;
+    loop (j:100 = 0 .. n) [
+        acc = acc + arr@[j];
+    ]
+    ret acc;
+]
+
+fn main() [
+    ret pure_sum(0, 0);
+]

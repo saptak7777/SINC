@@ -1,7 +1,15 @@
 // COMPILE_ERROR: 15
 // Test: Compile-time rejection when variable index bound exceeds buffer capacity
-fn main() [
-    buf:16 = 0;
+extern fn mmap!();
+
+fn main!() [
+    raw_p = mmap!(0, 4096, 3, 34, -1, 0);
+    if (raw_p < 1) [
+        ret 1;
+    ]
+    raw [
+        buf:16@ = raw_p;
+    ]
     idx:32 = 20;
     val = buf@[idx];
     ret val;

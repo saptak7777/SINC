@@ -4,12 +4,12 @@
 // ==========================================
 
 fn main!(argc, argv_ptr) [
-    raw = sys_mmap_dyn!(65536);
-    if (raw < 0) [
+    raw_mem = sys_mmap_dyn!(65536);
+    if (raw_mem < 0) [
         sys_exit!(1);
     ]
 
-    path = raw;
+    path = raw_mem;
     path@[0] = 7310238724270485551;
     path@[1] = 32493186067687020;
 
@@ -18,7 +18,7 @@ fn main!(argc, argv_ptr) [
         sys_exit!(2);
     ]
 
-    buf = raw + 32;
+    buf = raw_mem + 32;
     n = sys_read!(fd, buf, 65000);
     sys_close!(fd);
 
@@ -28,5 +28,6 @@ fn main!(argc, argv_ptr) [
 
     sys_write!(1, buf, n);
     sys_exit!(0);
+    ret 0;
 ]
 

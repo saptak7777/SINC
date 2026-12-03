@@ -1,0 +1,16 @@
+// EXPECT: 42
+// Regression (Bug B): Branchless CMP inside vector-candidate loop must fall back safely to scalar
+extern fn mmap!();
+
+fn main!() [
+    a = mmap!(0, 4096, 3, 34, -1, 0);
+    loop (i:16 = 0 .. 16) [
+        c = i < 5;
+        a@[i] = c;
+    ]
+    if ((a@[0] != 1) | (a@[4] != 1) | (a@[5] != 0) | (a@[15] != 0)) [
+        ret a@[5] + 10;
+    ]
+    ret 42;
+]
+

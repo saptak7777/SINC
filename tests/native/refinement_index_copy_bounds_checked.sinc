@@ -3,7 +3,13 @@
 extern fn mmap!();
 
 fn main!() [
-    buf:10 = mmap!(0, 4096, 3, 34, -1, 0);
+    raw_p = mmap!(0, 4096, 3, 34, -1, 0);
+    if (raw_p < 1) [
+        ret 1;
+    ]
+    raw [
+        buf:10@ = raw_p;
+    ]
     i:10 = 5;
     j = i;
     buf@[5] = 42;

@@ -27,7 +27,7 @@ fn ir_unroll!(arena, func_desc, global_scratch_tape) [
                     if ((then_tgt == (in_idx + 1)) & (else_tgt > (in_idx + 5))) [
                         latch_i = else_tgt - 1;
                         start_k = lp & 4294967295;
-                        tc = (lp >> 32) - start_k;
+                        tc = lp >> 32;
                         b_end = latch_i - 4;
                         if ((tc > 0) & (tc < 9) & ((b_end - then_tgt) < 17)) [
                             l_var = (tape_ptr@[(in_idx * 4 + 1)] >> 32) & 65535;
@@ -41,20 +41,16 @@ fn ir_unroll!(arena, func_desc, global_scratch_tape) [
                             if (body_safe == 1) [
                                 unrolled = 1;
                                 unroll_any = 1;
+                                out_idx = out_idx - 1;
                                 index_map@[in_idx] = out_idx;
+                                index_map@[then_tgt] = out_idx;
                                 loop (iter:16 = 0 .. tc) [
-                                    if (iter == 0) [
-                                        index_map@[then_tgt] = out_idx;
-                                    ]
-                                    out_idx = tape_set_4!(out_tape, out_idx, 1 | (l_var << 16), 0, start_k + iter, (start_k + iter) | ((start_k + iter) << 32));
+                                    out_idx = tape_set_4!(out_tape, out_idx, 1 | (l_var << 16), -1, start_k + iter, (start_k + iter) | ((start_k + iter + 1) << 32));
                                     loop (bi:1000 = then_tgt .. b_end) [
-                                        if ((iter == 0) & (bi > then_tgt)) [
-                                            index_map@[bi] = out_idx;
-                                        ]
                                         out_idx = tape_copy_4!(out_tape, out_idx, tape_ptr, bi);
                                     ]
                                 ]
-                                out_idx = tape_set_4!(out_tape, out_idx, 1 | (l_var << 16), 0, start_k + tc, (start_k + tc) | ((start_k + tc) << 32));
+                                out_idx = tape_set_4!(out_tape, out_idx, 1 | (l_var << 16), -1, start_k + tc, (start_k + tc) | ((start_k + tc + 1) << 32));
                                 loop (skip_i:10 = b_end .. (latch_i + 1)) [
                                     index_map@[skip_i] = out_idx;
                                 ]

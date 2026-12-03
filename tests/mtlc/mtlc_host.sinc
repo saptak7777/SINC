@@ -1,0 +1,399 @@
+// ==========================================
+// tests/mtlc/mtlc_host.sinc
+// MTLC Canonical 5-Role Tile Host Verification Harness
+// Modes:
+//   's' <worker.safe> [exp_P] : topology discovery, pin check & subset P verify
+//   'n' <worker.safe>         : nested 2nd mtlc_create! fail-fast + mask/thread restore
+//   'l' <worker.safe>         : bounded .safe v2 + certificate loader test
+//   'r' <worker.safe>         : triad/L2 parity, delay/burst & 200x chaos
+//   'b' <worker.safe>         : short n_words bounds gate (Exit 45)
+//   'a' <worker.safe>         : unaligned output base gate (Exit 45)
+//   'o' <worker.safe>         : runtime raw alias overlap gate (Exit 45)
+//   'z' <ro_worker.safe>      : read-only zero-out reduction parity (Exit 0)
+// ==========================================
+
+fn ref_l2_digest!(tbl) [
+    s = 0;
+    loop (j:16384 = 0 .. 16384) [
+        s = s + tbl@[j];
+    ]
+    ret s;
+]
+
+fn arena_alloc_aligned64!(arena, n_words) [
+    raw_p = arena_alloc_words!(arena, n_words + 8);
+    if (raw_p == 0) [
+        ret 0;
+    ]
+    ret (raw_p + 63) & -64;
+]
+
+fn proc_has_single_thread!(sbuf, n) [
+    lim = n - 11;
+    loop (k:2048 = 1 .. lim) [
+        if ((sbuf@[(k - 1) * 1] == 10) & (sbuf@[(k) * 1] == 84) & (sbuf@[(k + 1) * 1] == 104) & (sbuf@[(k + 2) * 1] == 114) & (sbuf@[(k + 3) * 1] == 101) & (sbuf@[(k + 4) * 1] == 97) & (sbuf@[(k + 5) * 1] == 100) & (sbuf@[(k + 6) * 1] == 115) & (sbuf@[(k + 7) * 1] == 58) & (sbuf@[(k + 8) * 1] == 9) & (sbuf@[(k + 9) * 1] == 49) & (sbuf@[(k + 10) * 1] == 10)) [
+            ret 1;
+        ]
+    ]
+    ret 0;
+]
+
+fn verify_clean_teardown!(arena, pre_mask) [
+    post_mask = arena_alloc_words!(arena, MTLC_CPUSET_WORDS);
+    if (sys_sched_getaffinity!(0, MTLC_CPUSET_BYTES, post_mask) < 0) [
+        ret 56;
+    ]
+    loop (w:16 = 0 .. MTLC_CPUSET_WORDS) [
+        if (post_mask@[w] != pre_mask@[w]) [
+            ret 57;
+        ]
+    ]
+    spath = arena_alloc_words!(arena, 4);
+    spath@[0] = 7310238724270485551;
+    spath@[1] = 8463496752512591468;
+    spath@[2] = 115;
+    sbuf = arena_alloc_words!(arena, 256);
+    loop (try_i:4096 = 0 .. 4096) [
+        fd = sys_open_read!(spath);
+        if (fd < 0) [
+            ret 58;
+        ]
+        n = sys_read!(fd, sbuf, 2000);
+        sys_close!(fd);
+        if (!(0 < n)) [
+            ret 59;
+        ]
+        if (proc_has_single_thread!(sbuf, n) != 0) [
+            ret 0;
+        ]
+        mtlc_hal_pause!();
+    ]
+    ret 65;
+]
+
+fn run_chaos_cycle!(worker_path) [
+    c_raw = sys_mmap_dyn!(4194304);
+    if (c_raw < 0) [
+        ret 40;
+    ]
+    c_arena = arena_init!(c_raw, 4194304);
+    hdr = mtlc_create!(c_arena, worker_path);
+    if (hdr < 0) [
+        sys_munmap!(c_raw, 4194304);
+        ret 41;
+    ]
+    w_expected = hdr.MTLC_THREADS;
+    n_elems = w_expected << 12;
+    out = arena_alloc_aligned64!(c_arena, n_elems);
+    in0 = arena_alloc_aligned64!(c_arena, n_elems);
+    in1 = arena_alloc_aligned64!(c_arena, n_elems);
+    lut = arena_alloc_aligned64!(c_arena, 16384);
+    rc = mtlc_run!(hdr, out, in0, in1, lut, 2, n_elems);
+    sum = mtlc_fold_pairs!(hdr);
+    mtlc_destroy!(hdr);
+    sys_munmap!(c_raw, 4194304);
+    if ((rc < 0) | (sum != w_expected)) [
+        ret 43;
+    ]
+    ret 0;
+]
+
+fn main!(argc, argv_ptr) [
+    if (argc < 3) [
+        sys_exit!(1);
+    ]
+    raw_mem = sys_mmap_dyn!(67108864);
+    if (raw_mem < 0) [
+        sys_exit!(2);
+    ]
+    arena = arena_init!(raw_mem, 67108864);
+    mode_str = argv_ptr@[1];
+    m0 = mode_str@[0] & 255;
+    worker_path = argv_ptr@[2];
+
+    // Mode 'l' (108): malformed .safe v2 / certificate loader boundary test
+    if (m0 == 108) [
+        meta = arena_alloc_words!(arena, 9);
+        if (mtlc_load_worker!(worker_path, meta, arena) < 0) [
+            sys_exit!(45);
+        ]
+        sys_munmap!(meta@[1], meta@[2]);
+        sys_exit!(0);
+    ]
+
+    // Mode 'b' (98), 'a' (97), 'o' (111): runtime bounds/alignment/overlap fail-hard (Exit 45)
+    if ((m0 == 98) | (m0 == 97) | (m0 == 111)) [
+        hdr_g = mtlc_create!(arena, worker_path);
+        if (hdr_g < 0) [
+            sys_exit!(60);
+        ]
+        n_g = hdr_g.MTLC_THREADS << 12;
+        g_out = arena_alloc_aligned64!(arena, n_g + 64);
+        g_in0 = arena_alloc_aligned64!(arena, n_g);
+        g_in1 = arena_alloc_aligned64!(arena, n_g);
+        g_lut = arena_alloc_aligned64!(arena, 16384);
+        if (m0 == 98) [
+            mtlc_run!(hdr_g, g_out, g_in0, g_in1, g_lut, 2, n_g - 1);
+        ]
+        if (m0 == 97) [
+            mtlc_run!(hdr_g, g_out + 8, g_in0, g_in1, g_lut, 2, n_g);
+        ]
+        if (m0 == 111) [
+            mtlc_run!(hdr_g, g_out, g_out + 64, g_in1, g_lut, 2, n_g);
+        ]
+        mtlc_destroy!(hdr_g);
+        sys_exit!(61);
+    ]
+
+    // Mode 'z' (122): read-only worker (write_mask == 0, out = 0) parity check
+    if (m0 == 122) [
+        hdr_z = mtlc_create!(arena, worker_path);
+        if (hdr_z < 0) [
+            sys_exit!(62);
+        ]
+        n_z = hdr_z.MTLC_THREADS << 12;
+        z_in = arena_alloc_aligned64!(arena, n_z);
+        ref_z = 0;
+        loop (i = 0 .. n_z) [
+            val = ((i * 19) + 7) & 1023;
+            z_in@[i] = val;
+            ref_z = ref_z + val;
+        ]
+        if (mtlc_run!(hdr_z, 0, z_in, 0, 0, 0, n_z) < 0) [
+            mtlc_destroy!(hdr_z);
+            sys_exit!(63);
+        ]
+        par_z = mtlc_fold_pairs!(hdr_z);
+        mtlc_destroy!(hdr_z);
+        if (par_z != ref_z) [
+            sys_exit!(64);
+        ]
+        sys_exit!(0);
+    ]
+
+    // Mode 'n' (110): nested 2nd mtlc_create! fail-fast while Pool 1 active + clean restore
+    if (m0 == 110) [
+        pre_mask = arena_alloc_words!(arena, MTLC_CPUSET_WORDS);
+        if (sys_sched_getaffinity!(0, MTLC_CPUSET_BYTES, pre_mask) < 0) [
+            sys_exit!(50);
+        ]
+        hdr1 = mtlc_create!(arena, worker_path);
+        if (hdr1 < 0) [
+            sys_exit!(51);
+        ]
+        if (mtlc_create!(arena, worker_path) != MTLC_ERR_NOT_SMT) [
+            mtlc_destroy!(hdr1);
+            sys_exit!(52);
+        ]
+        n1 = hdr1.MTLC_THREADS << 12;
+        b_out = arena_alloc_aligned64!(arena, n1);
+        b_in0 = arena_alloc_aligned64!(arena, n1);
+        b_in1 = arena_alloc_aligned64!(arena, n1);
+        b_lut = arena_alloc_aligned64!(arena, 16384);
+        if (mtlc_run!(hdr1, b_out, b_in0, b_in1, b_lut, 2, n1) < 0) [
+            mtlc_destroy!(hdr1);
+            sys_exit!(53);
+        ]
+        if (mtlc_fold_pairs!(hdr1) != hdr1.MTLC_THREADS) [
+            mtlc_destroy!(hdr1);
+            sys_exit!(54);
+        ]
+        mtlc_destroy!(hdr1);
+        td1 = verify_clean_teardown!(arena, pre_mask);
+        if (td1 != 0) [
+            sys_exit!(td1);
+        ]
+        hdr2 = mtlc_create!(arena, worker_path);
+        if (hdr2 < 0) [
+            sys_exit!(55);
+        ]
+        mtlc_destroy!(hdr2);
+        td2 = verify_clean_teardown!(arena, pre_mask);
+        if (td2 != 0) [
+            sys_exit!(td2);
+        ]
+        sys_exit!(42);
+    ]
+
+    // Mode 's' (115): SMT topology, sibling uniqueness, burst parity & subset P check
+    if (m0 == 115) [
+        pre_s = arena_alloc_words!(arena, MTLC_CPUSET_WORDS);
+        if (sys_sched_getaffinity!(0, MTLC_CPUSET_BYTES, pre_s) < 0) [
+            sys_exit!(19);
+        ]
+        hdr_s = mtlc_create!(arena, worker_path);
+        if (hdr_s < 0) [
+            sys_exit!(10 - hdr_s);
+        ]
+        p_cnt = hdr_s.MTLC_PHYS_CORES;
+        w_cnt = hdr_s.MTLC_THREADS;
+        if ((!(0 < p_cnt)) | (w_cnt != (p_cnt << 1))) [
+            mtlc_destroy!(hdr_s);
+            sys_exit!(20);
+        ]
+        cpus = hdr_s.MTLC_CPUS_PTR;
+        loop (p = 0 .. p_cnt) [
+            if (cpus@[(p << 1)] == cpus@[((p << 1) + 1)]) [
+                mtlc_destroy!(hdr_s);
+                sys_exit!(21);
+            ]
+        ]
+        n_s = w_cnt << 12;
+        s_out = arena_alloc_aligned64!(arena, n_s);
+        s_in0 = arena_alloc_aligned64!(arena, n_s);
+        s_in1 = arena_alloc_aligned64!(arena, n_s);
+        s_lut = arena_alloc_aligned64!(arena, 16384);
+        rc_s = mtlc_run!(hdr_s, s_out, s_in0, s_in1, s_lut, 2, n_s);
+        fold_s = mtlc_fold_pairs!(hdr_s);
+        mtlc_destroy!(hdr_s);
+        if ((rc_s < 0) | (fold_s != w_cnt)) [
+            sys_exit!(23);
+        ]
+        td_s = verify_clean_teardown!(arena, pre_s);
+        if (td_s != 0) [
+            sys_exit!(td_s);
+        ]
+        if (!(argc < 4)) [
+            exp_str = argv_ptr@[3];
+            if (p_cnt != ((exp_str@[0] & 255) - 48)) [
+                sys_exit!(22);
+            ]
+        ]
+        sys_exit!(0);
+    ]
+
+    // Mode 'r' (114): Full MTLC lifecycle, AVX-512 triad, L2 parity, delay/burst & 200x chaos
+    if (m0 == 114) [
+        pre_r = arena_alloc_words!(arena, MTLC_CPUSET_WORDS);
+        if (sys_sched_getaffinity!(0, MTLC_CPUSET_BYTES, pre_r) < 0) [
+            sys_exit!(19);
+        ]
+        ts = arena_alloc_words!(arena, 2);
+        t0 = sys_clock_ns!(ts);
+        if (t0 < 0) [
+            sys_exit!(4);
+        ]
+        hdr = mtlc_create!(arena, worker_path);
+        if (hdr < 0) [
+            sys_exit!(50 - hdr);
+        ]
+        p_cnt = hdr.MTLC_PHYS_CORES;
+        w_cnt = hdr.MTLC_THREADS;
+        if (w_cnt != (p_cnt << 1)) [
+            mtlc_destroy!(hdr);
+            sys_exit!(25);
+        ]
+        n_elems = w_cnt << 12;
+        arr_a = arena_alloc_aligned64!(arena, n_elems);
+        arr_b = arena_alloc_aligned64!(arena, n_elems);
+        arr_out = arena_alloc_aligned64!(arena, n_elems);
+        lut = arena_alloc_aligned64!(arena, 16384);
+        if (lut == 0) [
+            mtlc_destroy!(hdr);
+            sys_exit!(26);
+        ]
+        loop (i = 0 .. n_elems) [
+            arr_a@[i] = ((i * 17) + 5) & 65535;
+            arr_b@[i] = ((i * 31) + 11) & 4095;
+            arr_out@[i] = 0;
+        ]
+        loop (j:16384 = 0 .. 16384) [
+            lut@[j] = ((j * 131) ^ 9157) & 1048575;
+        ]
+
+        // Pass 1: AVX-512 triad + 1T bitwise parity
+        if (mtlc_run!(hdr, arr_out, arr_a, arr_b, lut, 0, n_elems) < 0) [
+            mtlc_destroy!(hdr);
+            sys_exit!(30);
+        ]
+        par_sum = mtlc_fold_pairs!(hdr);
+        ref_sum = 0;
+        loop (i = 0 .. n_elems) [
+            ref_val = (arr_a@[i] * 3) + (arr_b@[i] ^ 165);
+            if (arr_out@[i] != ref_val) [
+                mtlc_destroy!(hdr);
+                sys_exit!(31);
+            ]
+            ref_sum = ref_sum + ref_val;
+        ]
+        if (par_sum != ref_sum) [
+            mtlc_destroy!(hdr);
+            sys_exit!(32);
+        ]
+
+        // Pass 2: Shared L2 broadcast parity vs 1T
+        if (mtlc_run!(hdr, arr_out, arr_a, arr_b, lut, 1, n_elems) < 0) [
+            mtlc_destroy!(hdr);
+            sys_exit!(33);
+        ]
+        par_l2 = mtlc_fold_pairs!(hdr);
+        l2_ref = ref_l2_digest!(lut);
+        ref_l2 = 0;
+        loop (i = 0 .. n_elems) [
+            ref_val2 = (arr_a@[i] ^ l2_ref) + lut@[(i & 4095)];
+            if (arr_out@[i] != ref_val2) [
+                mtlc_destroy!(hdr);
+                sys_exit!(33);
+            ]
+            ref_l2 = ref_l2 + ref_val2;
+        ]
+        if (par_l2 != ref_l2) [
+            mtlc_destroy!(hdr);
+            sys_exit!(34);
+        ]
+
+        // Pass 3: 500x compute loop + 1000-epoch burst
+        s = 0;
+        loop (d:512 = 0 .. 512) [
+            s = (s * 131 + d) ^ 9157;
+        ]
+        exp_delay = w_cnt * ((s & 255) + 100);
+        loop (d:500 = 0 .. 500) [
+            if (mtlc_run!(hdr, arr_out, arr_a, arr_b, lut, 3, n_elems) < 0) [
+                mtlc_destroy!(hdr);
+                sys_exit!(36);
+            ]
+            if (mtlc_fold_pairs!(hdr) != exp_delay) [
+                mtlc_destroy!(hdr);
+                sys_exit!(36);
+            ]
+        ]
+        loop (b:1000 = 0 .. 1000) [
+            if (mtlc_run!(hdr, arr_out, arr_a, arr_b, lut, 2, n_elems) < 0) [
+                mtlc_destroy!(hdr);
+                sys_exit!(37);
+            ]
+            if (mtlc_fold_pairs!(hdr) != w_cnt) [
+                mtlc_destroy!(hdr);
+                sys_exit!(37);
+            ]
+        ]
+
+        t1 = sys_clock_ns!(ts);
+        if (!(t0 < t1)) [
+            mtlc_destroy!(hdr);
+            sys_exit!(35);
+        ]
+        mtlc_destroy!(hdr);
+        td_r = verify_clean_teardown!(arena, pre_r);
+        if (td_r != 0) [
+            sys_exit!(td_r);
+        ]
+
+        // Pass 4: 200x create/run/CLEARTID-destroy cycles
+        loop (cyc:200 = 0 .. 200) [
+            rc_c = run_chaos_cycle!(worker_path);
+            if (rc_c != 0) [
+                sys_exit!(rc_c);
+            ]
+        ]
+        td_end = verify_clean_teardown!(arena, pre_r);
+        if (td_end != 0) [
+            sys_exit!(td_end);
+        ]
+        sys_exit!(42);
+    ]
+
+    sys_exit!(9);
+    ret 0;
+]

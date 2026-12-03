@@ -1,0 +1,35 @@
+// EXPECT: 42
+// Test: Bit-58 FLAG_LINEAR_NO_ALIAS hoists invariant LOAD_IND across unrelated linear stores & pure/read calls (even zero-trip safe)
+extern fn mmap!();
+
+fn pure_two(x) [
+    ret x + 2;
+]
+
+fn read_word!(c:8@) [
+    ret c@[0];
+]
+
+fn main!() [
+    pa = mmap!(0, 4096, 3, 34, -1, 0);
+    pb = mmap!(0, 4096, 3, 34, -1, 0);
+    pc = mmap!(0, 4096, 3, 34, -1, 0);
+    if ((pa < 1) | (pb < 1) | (pc < 1)) [
+        ret 1;
+    ]
+    raw [
+        a:8@ = pa;
+        b:16@ = pb;
+        c:8@ = pc;
+    ]
+    a@[0] = 3;
+    c@[0] = 1;
+    loop (i:8 = 0 .. 7) [
+        b@[i] = a@[0] + pure_two(0) + read_word!(c);
+    ]
+    z = 0;
+    loop (zi:8 = 0 .. z) [
+        b@[zi] = a@[0];
+    ]
+    ret b@[6] * 7;
+]

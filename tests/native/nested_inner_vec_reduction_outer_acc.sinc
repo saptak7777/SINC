@@ -1,0 +1,31 @@
+// EXPECT: 42
+// REQUIRE_INSN: zmm
+// Regression (Bug C): Outer loop LICM must not hoist inner_acc = 0 across an inner vectorized reduction
+extern fn mmap!();
+
+fn run_nested!(a:16@) [
+    loop (i:16 = 0 .. 16) [
+        a@[i] = i + 1;
+    ]
+    outer_acc = 0;
+    loop (o:16 = 0 .. 16) [
+        inner_acc = 0;
+        loop (j:16 = 0 .. 16) [
+            inner_acc = inner_acc + a@[j];
+        ]
+        outer_acc = outer_acc + inner_acc + o;
+    ]
+    // 16 * 136 + 120 = 2296
+    if (outer_acc != 2296) [
+        ret outer_acc & 255;
+    ]
+    ret 42;
+]
+
+fn main!() [
+    raw [
+        a:16@ = mmap!(0, 4096, 3, 34, -1, 0);
+    ]
+    ret run_nested!(a);
+]
+

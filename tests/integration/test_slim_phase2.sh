@@ -8,7 +8,7 @@ set -euo pipefail
 
 ROOT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 SLIM="${SLIM:-"$ROOT_DIR/bin/slim.elf"}"
-SINC="$ROOT_DIR/bin/sinc.elf"
+SINC="$ROOT_DIR/bin/sinc"
 PACKAGER="$ROOT_DIR/bin/packager_bin"
 BUILD_DIR="$ROOT_DIR/scratch/test_phase2"
 
@@ -29,11 +29,14 @@ echo "========================================================================="
 # 1. Compile Impure Target with ADD operation
 cat << 'EOF' > "$BUILD_DIR/target.sinc"
 fn compute!(a, b) [
+    if (a < 0) [
+        ret 0;
+    ]
     ret a + b;
 ]
 
 fn main!() [
-    res = compute!(10, 20);
+    res = compute!(20, 10);
     ret res;
 ]
 EOF

@@ -1,0 +1,24 @@
+// EXPECT: 42
+// Test: chained BIN_ADD Word 3 interval propagation never wraps past 32 bits
+extern fn mmap!();
+
+fn main!() [
+    raw_p = mmap!(0, 4096, 3, 34, -1, 0);
+    if (raw_p < 1) [
+        ret 1;
+    ]
+    raw [
+        buf:8@ = raw_p;
+    ]
+    buf@[0] = 1000;
+    buf@[1] = 3;
+    a = buf@[0] & 1073741823;
+    b = buf@[1] & 7;
+    s1 = a + a;
+    s2 = s1 + s1;
+    s3 = s2 + b;
+    if (s3 < 100) [
+        ret 99;
+    ]
+    ret 42;
+]

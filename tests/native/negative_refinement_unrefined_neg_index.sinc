@@ -2,12 +2,20 @@
 // Negative rejection test: negative constant does not forge refinement interval.
 // buf:10 indexing with an unrefined negative constant must be rejected or panic at runtime.
 
-fn test_negative_index_rejected() [
-    buf:10 = 0;
+extern fn mmap!();
+
+fn test_negative_index_rejected!() [
+    raw_p = mmap!(0, 4096, 3, 34, -1, 0);
+    if (raw_p < 1) [
+        ret 1;
+    ]
+    raw [
+        buf:10@ = raw_p;
+    ]
     neg = -1;
     ret buf@[neg];
 ]
 
-fn main() [
-    ret test_negative_index_rejected();
+fn main!() [
+    ret test_negative_index_rejected!();
 ]

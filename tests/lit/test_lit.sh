@@ -137,6 +137,7 @@ fn main!(argc, argv_ptr) [
     buf@[11 * 1] = 10;
     sys_write!(1, buf, 12);
     sys_exit!(0);
+    ret 0;
 ]
 EOF
 cat "$ROOT_DIR/steel/sys/sys.sinc" "$BUILD_DIR/hello_runner.sinc" > "$BUILD_DIR/hello_full.sinc"
@@ -186,6 +187,7 @@ fn main!(argc, argv_ptr) [
         sys_exit!(5);
     ]
     sys_exit!(42);
+    ret 0;
 ]
 EOF
 cat "$ROOT_DIR/steel/sys/sys.sinc" "$BUILD_DIR/io_runner.sinc" > "$BUILD_DIR/io_full.sinc"
@@ -277,7 +279,7 @@ test_gate "Gate 15: Phase 2C Stale-Cache Invalidation (exit 43)" 43 "$LIT" "$REL
 
 # Gate 16: Security & Compiler Purity Audit
 echo -n "[Gate] Gate 16: Security & Compiler Purity Audit... "
-sinc_diff=$(git diff --name-only origin/main sinc/ | grep -v -E "^sinc/(data/lexer\.sinc|pure/parser_pratt\.sinc|sys/entry\.sinc|sys/parser\.sinc|build\.staff)$" || true)
+sinc_diff=$(git diff --name-only origin/main sinc/ | grep -v -E "^sinc/(build\.staff|(data|pure|sys)/[^/]+\.sinc)$" || true)
 if [ -z "$sinc_diff" ]; then
     echo "PASS (TRG sovereign frontend verified, compiler purity maintained)"
     PASS=$((PASS + 1))

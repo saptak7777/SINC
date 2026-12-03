@@ -1,0 +1,21 @@
+// EXPECT: 170
+// Test L4: Linear handle FLAG_LINEAR_NO_ALIAS preserves correctness across loads and loops
+extern fn mmap!();
+
+fn main!() [
+    raw_p = mmap!(0, 4096, 3, 34, -1, 0);
+    if (raw_p < 1) [
+        ret 1;
+    ]
+    raw [
+        a:8@ = raw_p;
+    ]
+    a@[0] = 10;
+    v = a@[0];
+    n = 16;
+    sum = 0;
+    loop (i:100 = 0 .. n) [
+        sum = sum + a@[0];
+    ]
+    ret v + sum;
+]

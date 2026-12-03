@@ -1,0 +1,31 @@
+// EXPECT: 42
+// REQUIRE_INSN: vpsraq
+// Regression (A3): AVX-512 vectorized right shift >> on negative ints must emit signed vpsraq
+extern fn mmap!();
+
+fn run_sar!(a:16@, b:16@, c:16@) [
+    loop (i:16 = 0 .. 16) [
+        a@[i] = -16 - i;
+    ]
+    loop (i:16 = 0 .. 16) [
+        b@[i] = a@[i] >> 2;
+        c@[i] = a@[i] >> 63;
+    ]
+    if ((b@[0] != -4) | (b@[4] != -5) | (b@[15] != -8)) [
+        ret 1;
+    ]
+    if ((c@[0] != -1) | (c@[15] != -1)) [
+        ret 2;
+    ]
+    ret 42;
+]
+
+fn main!() [
+    raw [
+        a:16@ = mmap!(0, 4096, 3, 34, -1, 0);
+        b:16@ = mmap!(0, 4096, 3, 34, -1, 0);
+        c:16@ = mmap!(0, 4096, 3, 34, -1, 0);
+    ]
+    ret run_sar!(a, b, c);
+]
+

@@ -2,8 +2,8 @@
 set -euo pipefail
 
 ROOT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
-SINC="$ROOT_DIR/bin/sinc.elf"
-[ -x "$SINC" ] || SINC="$ROOT_DIR/sinc.elf"
+SINC="$ROOT_DIR/bin/sinc"
+[ -x "$SINC" ] || SINC="$ROOT_DIR/bin/sinc.elf"
 PACKAGER_O="$ROOT_DIR/bin/packager_o"
 [ -x "$PACKAGER_O" ] || PACKAGER_O="$ROOT_DIR/packager_o"
 TMP_DIR="/tmp/sinc_ffi_test_$$"

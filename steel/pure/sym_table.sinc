@@ -60,7 +60,7 @@ fn sym_intern!(table, capacity, slice, hash, count) [
         if (slot_hash == hash) [
             // Skip SYM_HASH offset (8 bytes) to cast the rest as a slice pointer
             slot_slice_ptr = slot_ptr + 8;
-            is_match = slice_eq(slice, slot_slice_ptr);
+            is_match = slice_eq!(slice, slot_slice_ptr);
             if (is_match == 1) [
                 ret slot_ptr.SYM_VAL;
             ]

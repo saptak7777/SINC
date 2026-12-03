@@ -10,10 +10,7 @@ fn emit_thunk3!(thunks, base, sys_nr) [
     ret 0;
 ]
 
-fn emit_reverse_thunk_table!(buf, base_word) [
-    loop (t_idx:56 = 0 .. 56) [
-        buf@[(base_word + t_idx)] = 0;
-    ]
+fn emit_legacy_thunk_table!(buf, base_word) [
 
     // Thunk 13: sys_wait4 (ext_idx 13, offset -448) [Words base + 0..3]
     // movq %rcx, %rdi / movq %rdx, %rsi / movq %rbx, %rdx / xorq %r10, %r10 / movl $61, %eax / syscall / ret
@@ -24,11 +21,12 @@ fn emit_reverse_thunk_table!(buf, base_word) [
     // Thunk 12: sys_fork (ext_idx 12, offset -416) [Words base + 4..7]
     emit_thunk3!(buf, base_word + 4, 57);
 
-    // Thunk 11: sys_call_entry (ext_idx 11, offset -384) [Words base + 8..11]
-    // pushq %r12 / movq %rcx, %rax / movq %rdx, %rcx / movq %rbx, %rdx / movq %rbx, %r12 / callq *%rax / popq %r12 / ret
-    buf@[(base_word + 8)]  = 65 | (84 << 8) | (72 << 16) | (137 << 24) | (200 << 32) | (72 << 40) | (137 << 48) | (209 << 56);
-    buf@[(base_word + 9)]  = 72 | (137 << 8) | (218 << 16) | (73 << 24) | (137 << 32) | (220 << 40) | (255 << 48) | (208 << 56);
-    buf@[(base_word + 10)] = 65 | (92 << 8) | (195 << 16);
+    // Thunk 11: sys_call_entry / call_tile (ext_idx 11, offset -384) [Words base + 8..11]
+    // pushq %r12 / movq %rcx->%rax / %rdx->%rcx / %rbx->%rdx,%r12 / %rsi->%rbx / %rdi->%rsi / %r8->%rdi / callq *%rax / popq %r12 / ret
+    buf@[(base_word + 8)]  = -3348064821839375295;
+    buf@[(base_word + 9)]  = -8554345009982568120;
+    buf@[(base_word + 10)] = -15893109891577613;
+    buf@[(base_word + 11)] = 18048551072055760;
 
     // Thunk 10: sys_munmap (ext_idx 10, offset -352) [Words base + 12..15]
     emit_thunk3!(buf, base_word + 12, 11);
@@ -74,5 +72,52 @@ fn emit_reverse_thunk_table!(buf, base_word) [
     buf@[(base_word + 54)] = 1105644062766089560;
     buf@[(base_word + 55)] = 49925;
 
+    ret 0;
+]
+
+
+fn emit_reverse_thunk_table!(buf, base_word) [
+    loop (t_idx:92 = 0 .. 92) [
+        buf@[(base_word + t_idx)] = 0;
+    ]
+
+    // Thunk 22: sys_exit_group (ext_idx 22, offset -736) [Words base + 0..3]
+    buf@[base_word] = 995238054216;
+    buf@[(base_word + 1)] = 12780815;
+
+    // Thunk 21: cpu_mfence (ext_idx 21, offset -704) [Words base + 4..7]
+    buf@[(base_word + 4)] = 3287330319;
+
+    // Thunk 20: cpu_pause (ext_idx 20, offset -672) [Words base + 8..11]
+    buf@[(base_word + 8)] = 12816627;
+
+    // Thunk 19: sys_clock_gettime (ext_idx 19, offset -640) [Words base + 12..15]
+    emit_thunk3!(buf, base_word + 12, 228);
+
+    // Thunk 18: sys_sched_getaffinity (ext_idx 18, offset -608) [Words base + 16..19]
+    emit_thunk3!(buf, base_word + 16, 204);
+
+    // Thunk 17: sys_sched_setaffinity (ext_idx 17, offset -576) [Words base + 20..23]
+    emit_thunk3!(buf, base_word + 20, 203);
+
+    // Thunk 16: sys_futex (ext_idx 16, offset -544) [Words base + 24..27]
+    buf@[(base_word + 24)] = -8554359303648933559;
+    buf@[(base_word + 25)] = 5026071360234408150;
+    buf@[(base_word + 26)] = 1080863913970026801;
+    buf@[(base_word + 27)] = 49925;
+
+    // Thunk 15+14: sys_clone (ext_idx 15, offset -512..-449 over slot 14) [Words base + 28..35]
+    // Child enters post-call IP with slot_ptr in %r12, 16B-aligned stack & 128B frame
+    buf@[(base_word + 28)] = -8554323019750733496;
+    buf@[(base_word + 29)] = -1260083271236892458;
+    buf@[(base_word + 30)] = 2200373610928622600;
+    buf@[(base_word + 31)] = -8554074905152943796;
+    buf@[(base_word + 32)] = 364510094844016858;
+    buf@[(base_word + 33)] = 7244968063429281096;
+    buf@[(base_word + 34)] = 5252755484259252260;
+    buf@[(base_word + 35)] = 55138305913701507;
+
+    // Thunks 13..0 (ext_idx 13..0, offsets -448..-32) [Words base + 36..91]
+    emit_legacy_thunk_table!(buf, base_word + 36);
     ret 0;
 ]

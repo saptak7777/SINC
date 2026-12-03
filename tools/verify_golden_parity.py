@@ -763,7 +763,7 @@ if __name__ == "__main__":
             return bin_path
         return os.path.join(ROOT_DIR, name)
 
-    sinc_bin = os.path.abspath(args[0]) if len(args) > 0 else find_bin("sinc.elf")
+    sinc_bin = os.path.abspath(args[0]) if len(args) > 0 else (find_bin("sinc") if os.path.isfile(find_bin("sinc")) else find_bin("sinc.elf"))
     packager_bin = os.path.abspath(args[1]) if len(args) > 1 else find_bin("packager_bin")
     packager_o = find_bin("packager_o")
 

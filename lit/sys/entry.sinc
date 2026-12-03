@@ -36,6 +36,7 @@ fn lit_compile_and_run!(compiler_safe_path, target_path, cache_path, argc, argv_
     child_argv = argv_ptr + 8;
     res = lit_run_safe!(cache_path, child_argc, child_argv, arena);
     sys_exit!(res);
+    ret 0;
 ]
 
 fn main!(argc, argv_ptr) [
@@ -44,7 +45,7 @@ fn main!(argc, argv_ptr) [
     ]
 
     target_path = argv_ptr@[1];
-    kind = detect_file_kind(target_path);
+    kind = detect_file_kind!(target_path);
     if (kind == LIT_ERR_UNKNOWN_TYPE) [
         sys_exit!(LIT_ERR_UNKNOWN_TYPE);
     ]
@@ -170,4 +171,5 @@ fn main!(argc, argv_ptr) [
     ]
 
     sys_exit!(LIT_ERR_UNKNOWN_TYPE);
+    ret 0;
 ]

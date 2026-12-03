@@ -17,6 +17,22 @@ extern fn munmap!();
 extern fn call_entry!();
 extern fn fork!();
 extern fn wait4!();
+extern fn _clone_pad!();
+extern fn clone!();
+extern fn futex!();
+extern fn sched_setaffinity!();
+extern fn sched_getaffinity!();
+extern fn clock_gettime!();
+extern fn cpu_pause!();
+extern fn cpu_mfence!();
+extern fn exit_group!();
+
+const FUTEX_WAIT          = 0;
+const FUTEX_WAKE          = 1;
+const FUTEX_WAIT_PRIVATE  = 128;
+const FUTEX_WAKE_PRIVATE  = 129;
+const CLONE_THREADS_FLAGS = 2428672;
+const CLOCK_MONOTONIC     = 1;
 
 // --- 1. Memory Backing ---
 fn sys_mmap!(size) [
@@ -96,4 +112,56 @@ fn sys_fork!() [
 
 fn sys_wait4!(pid, status_ptr, options) [
     ret wait4!(pid, status_ptr, options);
+]
+
+fn sys_clone_thread!(flags, child_stk_top, ctid_ptr, slot_ptr) [
+    ret clone!(flags, child_stk_top, ctid_ptr, slot_ptr);
+]
+
+fn sys_futex_wait!(uaddr, expected) [
+    ret futex!(uaddr, FUTEX_WAIT, expected, 0);
+]
+
+fn sys_futex_wake!(uaddr, nwake) [
+    ret futex!(uaddr, FUTEX_WAKE, nwake, 0);
+]
+
+fn sys_futex_wait_priv!(uaddr, expected) [
+    ret futex!(uaddr, FUTEX_WAIT_PRIVATE, expected, 0);
+]
+
+fn sys_futex_wake_priv!(uaddr, nwake) [
+    ret futex!(uaddr, FUTEX_WAKE_PRIVATE, nwake, 0);
+]
+
+fn sys_sched_setaffinity!(pid, cpusetsize, mask_ptr) [
+    ret sched_setaffinity!(pid, cpusetsize, mask_ptr);
+]
+
+fn sys_sched_getaffinity!(pid, cpusetsize, mask_ptr) [
+    ret sched_getaffinity!(pid, cpusetsize, mask_ptr);
+]
+
+fn sys_clock_gettime!(clk_id, ts_ptr) [
+    ret clock_gettime!(clk_id, ts_ptr, 0);
+]
+
+fn sys_clock_ns!(ts_buf) [
+    rc = clock_gettime!(CLOCK_MONOTONIC, ts_buf, 0);
+    if (rc < 0) [
+        ret rc;
+    ]
+    ret (ts_buf@[0] * 1000000000) + ts_buf@[1];
+]
+
+fn sys_cpu_pause!() [
+    ret cpu_pause!();
+]
+
+fn sys_cpu_mfence!() [
+    ret cpu_mfence!();
+]
+
+fn sys_exit_group!(code) [
+    ret exit_group!(code);
 ]

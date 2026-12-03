@@ -35,219 +35,236 @@ fn parser_init_pratt!(lut) [
     ret 0;
 ]
 
-fn fresh_val!(counter) [
-    c = counter@[0];
-    counter@[0] = c + 1;
-    ret c;
+fn check_meta_compat!(want_m, got_m) [
+    want_hi = (want_m >> 32) & 268435455;
+    got_hi  = (got_m >> 32) & 268435455;
+    if (((want_m & META_LINEAR) != 0) & ((got_m & META_LINEAR) == 0)) [
+        sys_exit!(8);
+    ]
+    want_h = (want_m & META_HANDLE) != 0;
+    if ((want_hi > 0) & ((want_h & ((got_hi < want_hi) | ((got_m & META_HANDLE) == 0))) | ((want_h == 0) & ((got_hi == 0) | (got_hi > want_hi) | ((got_m & META_HANDLE) != 0))))) [
+        sys_exit!(15);
+    ]
+    ret 0;
 ]
 
-fn parse_expr!(min_bp, ctx, bindings, inst_count) [
+fn emit_mem_op!(ctx, base, idx_val, disp_words, scale) [
+    if (ctx@[11] != 0) [
+        sys_exit!(14);
+    ]
+    base_m    = ctx@[17]@[base];
+    base_cap  = (base_m >> 32) & 268435455;
+    is_handle = (base_m & META_HANDLE) != 0;
+    if ((base_cap > 0) & (is_handle == 0)) [
+        sys_exit!(15);
+    ]
+    if (base_cap > 0) [
+        if (idx_val != -1) [
+            im   = ctx@[17]@[idx_val];
+            i_lo = im & 4294967295;
+            i_hi = (im >> 32) & 268435455;
+            if ((i_hi == 0) | (i_lo < 0) | (i_hi > base_cap)) [
+                sys_exit!(15);
+            ]
+        ] else [
+            if ((disp_words < 0) | ((disp_words + 1) > base_cap)) [
+                sys_exit!(15);
+            ]
+        ]
+    ]
+    flags = (is_handle * FLAG_LINEAR_NO_ALIAS) | ((is_handle & (base_cap > 0)) * FLAG_SAFE_SPEC);
+    ret ir_emit_raw!(ctx, IR_OP_LOAD_IND | flags, scale, -1, base, idx_val, disp_words * 8, base_cap);
+]
+
+fn emit_const!(ctx, c_val) [
+    c_ok     = (c_val > -1) & (c_val < 268435455);
+    w3_const = (c_val * c_ok) | (((c_val + 1) * c_ok) << 32);
+    ret ir_emit_raw!(ctx, IR_OP_CONST, 0, -1, -1, -1, c_val, w3_const);
+]
+
+fn parse_ident_primary!(min_bp, ctx, bindings, sym_id, tok_flags) [
+    out_token = ctx@[3];
+    idx       = sym_id * 2;
+    if (ctx@[10]@[idx] == 1) [
+        ret emit_const!(ctx, ctx@[10]@[(idx + 1)]);
+    ]
+    nt = out_token.TOK_TYPE;
+    if (nt == 244) [
+        if ((ctx@[11] != 0) & ((tok_flags & 2) == 0)) [
+            sys_exit!(5);
+        ]
+        cargs = arena_alloc_words!(ctx@[14], 32);
+        if (cargs == 0) [
+            sys_exit!(98);
+        ]
+        parser_advance!(ctx);
+        argc = 0;
+        more = 1;
+        loop (ca:14 = 0 .. 14) [
+            if (more != 0) [
+                ct = out_token.TOK_TYPE;
+                if ((ct == 245) | (ct == 0)) [
+                    more = 0;
+                ] else [
+                    cargs@[argc] = parse_expr!(257, ctx, bindings);
+                    argc         = argc + 1;
+                    if (out_token.TOK_TYPE == 252) [
+                        parser_advance!(ctx);
+                    ] else [
+                        more = 0;
+                    ]
+                ]
+            ]
+        ]
+        parser_expect!(ctx, 245, 7);
+        f_by_sym = ctx@[18];
+        cdesc    = f_by_sym@[sym_id];
+        if (cdesc == 0) [
+            f_by_sym@[sym_id] = argc + 1;
+        ]
+        if ((cdesc > 0) & (cdesc < 4096) & (cdesc != (argc + 1))) [
+            sys_exit!(6);
+        ]
+        call_eff  = ((tok_flags & 2) == 0) * EFFECT_EXTERNAL;
+        c_p_specs = 0;
+        c_p_cnt   = 0;
+        if (cdesc < 4096) [
+            ctx@[7] = ctx@[7] | 1024;
+        ]
+        if (cdesc > 4095) [
+            call_eff = (cdesc@[12] >> 2) & 255;
+            if ((ctx@[11] != 0) & (call_eff != 0)) [
+                sys_exit!(5);
+            ]
+            ctx@[7]   = ctx@[7] | (cdesc@[12] & 1024);
+            c_p_specs = cdesc@[4];
+            c_p_cnt   = cdesc@[5];
+            if ((!(cdesc@[10] < 0)) & (argc != c_p_cnt)) [
+                sys_exit!(6);
+            ]
+        ]
+        loop (ai:32 = 0 .. argc) [
+            raw_av     = cargs@[ai];
+            av         = raw_av & 65535;
+            cargs@[ai] = av;
+            got_m      = ctx@[17]@[av] & (-1 - (((raw_av >> 30) & 1) * META_LINEAR));
+            if ((cdesc > 1) & (ai < c_p_cnt)) [
+                check_meta_compat!(c_p_specs@[ai], got_m);
+                if ((((cdesc@[12] >> 11) >> ai) & 1) != 0) [
+                    ctx@[7] = ctx@[7] | ((ctx@[17]@[av] & 255) << 11);
+                ]
+            ]
+            if ((got_m & META_HANDLE) != 0) [
+                loop (aj:32 = 0 .. ai) [
+                    if (cargs@[aj] == av) [
+                        sys_exit!(8);
+                    ]
+                ]
+            ]
+        ]
+        call_idx       = fresh_val!(ctx@[13]);
+        call_entry     = ctx@[12] + (call_idx * 24);
+        call_entry@[0] = sym_id;
+        call_entry@[1] = argc;
+        call_entry@[2] = cargs;
+        ret ir_emit_raw!(ctx, IR_OP_CALL | (call_eff << 48), call_eff < 2, -1, -1, -1, call_idx, 0);
+    ]
+    in_call_arg  = ((nt == 252) | (nt == 245)) & ((min_bp & 256) != 0);
+    allow_borrow = (nt == 126) | (nt == 253) | (in_call_arg != 0);
+    do_move      = (tok_flags & FLAG_LINEAR) == 0;
+    use_mode     = (allow_borrow * 2) | (do_move * 3);
+    lhs          = bindings_touch!(ctx@[15], bindings, ctx@[17], sym_id, use_mode, 0);
+    if ((in_call_arg != 0) & (do_move == 0) & ((ctx@[17]@[lhs] & META_LINEAR) != 0)) [
+        lhs = lhs | 1073741824;
+    ]
+    ret lhs;
+]
+
+fn parse_postfix_infix!(min_bp, ctx, bindings, lhs) [
     out_token   = ctx@[3];
     const_table = ctx@[10];
     pratt_lut   = ctx@[1];
-    cont_tape   = ctx@[19];
-    sp          = 0;
-    lhs         = -1;
-    argc        = 0;
-
+    bp          = min_bp & 255;
     loop (step:10000000 = 0 .. 10000000) [
-        tok_type  = out_token.TOK_TYPE;
-        push_w0   = 0;
-        next_bp   = 0;
-        call_mode = 0;
-
-        if ((lhs < 0) | (tok_type == 253)) [
-            if (tok_type == 244) [
+        tok_type = out_token.TOK_TYPE;
+        if (tok_type == 126) [
+            parser_advance!(ctx);
+            idx_val = -1;
+            scale   = 0;
+            if (out_token.TOK_TYPE == 246) [
                 parser_advance!(ctx);
-                push_w0 = 1;
+                scale   = 8;
+                idx_val = parse_expr!(16, ctx, bindings);
+                if (out_token.TOK_TYPE == 114) [
+                    parser_advance!(ctx);
+                    if (out_token.TOK_TYPE == 10) [
+                        scale = out_token.TOK_VAL;
+                        parser_advance!(ctx);
+                    ]
+                ]
+                parser_expect!(ctx, 247, 7);
             ]
-            if ((tok_type == 113) | (tok_type == 120)) [
-                parser_advance!(ctx);
-                push_w0 = 4 | ((IR_OP_CMP + ((tok_type == 113) * 7)) << 16);
-                next_bp = 19;
-            ]
-            if (tok_type == 10) [
-                lhs = out_token.TOK_VAL;
-                parser_advance!(ctx);
-            ]
+            lhs = emit_mem_op!(ctx, lhs, idx_val, 0, scale);
+        ] else [
             if (tok_type == 253) [
                 parser_advance!(ctx);
-                if (out_token.TOK_TYPE != 9) [
-                    sys_exit!(8);
+                sym_id = parser_expect!(ctx, 9, 8);
+                idx    = sym_id * 2;
+                if (const_table@[idx] != 1) [
+                    sys_exit!(7);
                 ]
-                tok_type = 9;
-            ]
-            if (tok_type == 9) [
-                sym_id    = out_token.TOK_VAL;
-                tok_flags = out_token.TOK_FLAGS;
-                idx       = sym_id * 2;
-                parser_advance!(ctx);
-
-                if (const_table@[idx] == 1) [
-                    if (lhs < 0) [
-                        lhs      = const_table@[(idx + 1)];
-                        tok_type = 10;
-                    ] else [
-                        dst        = fresh_val!(ctx@[9]);
-                        inst_count = ir_emit_raw!(ctx@[8], inst_count, IR_OP_LOAD_IND, 0, dst, lhs, -1, const_table@[(idx + 1)] * 8, 0);
-                        lhs        = dst;
-                    ]
-                ] else [
-                    if ((lhs < 0) & (out_token.TOK_TYPE != 244)) [
-                        type_payload = tok_flags >> 32;
-                        t_mode       = ((out_token.TOK_TYPE == 117) * 2) | (((out_token.TOK_TYPE == 126) | (out_token.TOK_TYPE == 253)) * 4);
-                        ctx@[17]     = ((tok_flags & FLAG_LINEAR) != 0) & ((type_payload > 0) | ((bindings@[sym_id] & 255) == 2));
-                        lhs          = bindings_touch!(ctx@[15], bindings, sym_id, t_mode, ctx@[17], type_payload, fresh_val!(ctx@[9]));
-                        ctx@[18]     = (bindings@[sym_id] >> 32) & 4294967295;
-                    ] else [
-                        if ((ctx@[11] != 0) & ((tok_flags & 2) == 0)) [
-                            sys_exit!(5);
-                        ]
-                        args_ptr = arena_alloc_words!(ctx@[14], 32);
-                        if (args_ptr == 0) [
-                            sys_exit!(98);
-                        ]
-                        args_ptr@[0]         = lhs;
-                        argc                 = !(lhs < 0);
-                        cont_tape@[(sp + 1)] = sym_id;
-                        cont_tape@[(sp + 2)] = tok_flags;
-                        cont_tape@[(sp + 3)] = args_ptr;
-                        call_mode            = 3;
-                        if (out_token.TOK_TYPE == 244) [
-                            parser_advance!(ctx);
-                            call_mode = 2;
-                        ]
-                    ]
-                ]
-            ]
-            if (tok_type == 10) [
-                val        = lhs;
-                lhs        = fresh_val!(ctx@[9]);
-                c_lo       = val * ((val > 0) & (val < 1073741824));
-                inst_count = ir_emit_raw!(ctx@[8], inst_count, IR_OP_CONST, 0, lhs, 0, 0, val, c_lo | (c_lo << 32));
-            ]
-            if ((lhs < 0) & (push_w0 == 0) & (call_mode == 0)) [
-                sys_exit!(7);
-            ]
-        ] else [
-            cont_tape@[(sp + 1)] = lhs;
-            if (tok_type == 126) [
-                parser_advance!(ctx);
-                if (out_token.TOK_TYPE == 246) [
-                    parser_advance!(ctx);
-                    cont_tape@[(sp + 2)] = ctx@[18];
-                    cont_tape@[(sp + 3)] = inst_count;
-                    push_w0              = 3 | (ctx@[17] << 16) | (8 << 24);
-                    next_bp              = 16;
-                ] else [
-                    dst        = fresh_val!(ctx@[9]);
-                    inst_count = ir_emit_raw!(ctx@[8], inst_count, IR_OP_LOAD_IND | (ctx@[17] * FLAG_LINEAR_NO_ALIAS), 0, dst, lhs, -1, 0, ctx@[18]);
-                    lhs        = dst;
-                ]
-                ctx@[17] = 0;
-                ctx@[18] = 0;
+                lhs = emit_mem_op!(ctx, lhs, -1, const_table@[(idx + 1)], 0);
             ] else [
                 op_data = 0;
                 if ((tok_type > 111) & (tok_type < 133)) [
-                    pratt_idx = tok_type - 112;
-                    op_data = pratt_lut@[pratt_idx];
+                    op_data = pratt_lut@[(tok_type - 112)];
                 ]
-
-                if ((op_data != 0) & (!((op_data & 255) < min_bp))) [
-                    parser_advance!(ctx);
-                    push_w0 = 5 | (op_data & -65536);
-                    next_bp = (op_data >> 8) & 255;
-                ] else [
-                    if (sp == 0) [
-                        ret (lhs << 32) | inst_count;
-                    ]
-                    sp        = sp - 4;
-                    fw0       = cont_tape@[sp];
-                    f_kind    = fw0 & 255;
-                    min_bp    = (fw0 >> 8) & 255;
-                    op_meta   = (fw0 >> 16) & 255;
-                    aux       = (fw0 >> 24) & 255;
-                    rng       = (op_meta == 5) << 32;
-                    call_mode = f_kind * (f_kind < 3);
-
-                    if (f_kind == 2) [
-                        cont_tape@[(sp + 3)]@[op_meta] = lhs;
-                        argc                           = op_meta + 1;
-                        if (tok_type == 252) [
-                            parser_advance!(ctx);
-                        ]
-                    ]
-                    if (f_kind == 3) [
-                        rng       = cont_tape@[(sp + 2)];
-                        idx_start = cont_tape@[(sp + 3)];
-
-                        if (rng > 0) [
-                            idx_bound = ctx@[18] * (inst_count == idx_start);
-                            if ((inst_count > idx_start) & ((ctx@[8]@[(inst_count * 4 - 4)] & 255) == 1)) [
-                                idx_bound = ctx@[8]@[(inst_count * 4 - 2)] + 1;
-                            ]
-                            if ((idx_bound < 1) | (idx_bound > rng)) [
-                                sys_exit!(15);
-                            ]
-                        ]
-                        ctx@[18] = 0;
-
-                        if (out_token.TOK_TYPE == 114) [
-                            parser_advance!(ctx);
-                            if (out_token.TOK_TYPE == 10) [
-                                aux = out_token.TOK_VAL;
-                                parser_advance!(ctx);
-                            ]
-                        ]
-                        if (out_token.TOK_TYPE != 247) [
-                            sys_exit!(7);
-                        ]
-                        parser_advance!(ctx);
-                        op_meta = IR_OP_LOAD_IND | (op_meta * FLAG_LINEAR_NO_ALIAS);
-                    ]
-                    if (f_kind == 4) [
-                        cont_tape@[(sp + 1)] = lhs;
-                        lhs                  = 0;
-                        if (op_meta == 5) [
-                            lhs        = fresh_val!(ctx@[9]);
-                            inst_count = ir_emit_raw!(ctx@[8], inst_count, IR_OP_CONST, 0, lhs, 0, 0, 0, 0);
-                        ]
-                    ]
-                    if (f_kind > 2) [
-                        dst        = fresh_val!(ctx@[9]);
-                        inst_count = ir_emit_raw!(ctx@[8], inst_count, op_meta, aux, dst, cont_tape@[(sp + 1)], lhs, 0, rng);
-                        lhs        = dst;
-                    ]
+                if ((op_data == 0) | ((op_data & 255) < bp)) [
+                    ret lhs;
                 ]
+                parser_advance!(ctx);
+                r_val   = parse_expr!((op_data >> 8) & 255, ctx, bindings);
+                op_meta = (op_data >> 16) & 255;
+                lhs     = ir_emit_raw!(ctx, op_meta, (op_data >> 24) & 255, -1, lhs, r_val, 0, (op_meta == 5) << 33);
             ]
-        ]
-
-        if ((call_mode == 2) & (argc < 32) & (out_token.TOK_TYPE != 245) & (out_token.TOK_TYPE != 0)) [
-            push_w0   = 2 | (argc << 16);
-            call_mode = 0;
-        ]
-        if ((call_mode == 1) | (call_mode == 2)) [
-            if (out_token.TOK_TYPE != 245) [
-                sys_exit!(7);
-            ]
-            parser_advance!(ctx);
-        ]
-        if (push_w0 != 0) [
-            cont_tape@[sp] = push_w0 | (min_bp << 8);
-            sp             = sp + 4;
-            min_bp         = next_bp;
-            lhs            = -1;
-        ]
-        if (call_mode > 1) [
-            call_idx       = fresh_val!(ctx@[13]);
-            call_entry     = ctx@[12] + (call_idx * 24);
-            call_entry@[0] = cont_tape@[(sp + 1)];
-            call_entry@[1] = argc;
-            call_entry@[2] = cont_tape@[(sp + 3)];
-            is_pure        = (cont_tape@[(sp + 2)] & 2) >> 1;
-            lhs            = fresh_val!(ctx@[9]);
-            inst_count     = ir_emit_raw!(ctx@[8], inst_count, IR_OP_CALL | ((is_pure == 0) * (EFFECT_EXTERNAL << 48)), is_pure, lhs, 0, 0, call_idx, 0);
         ]
     ]
-    ret (lhs << 32) | inst_count;
+    ret lhs;
+]
+
+fn parse_expr!(min_bp, ctx, bindings) [
+    out_token = ctx@[3];
+    tok_type  = out_token.TOK_TYPE;
+    lhs       = -1;
+
+    if (tok_type == 244) [
+        parser_advance!(ctx);
+        lhs = parse_expr!(1, ctx, bindings);
+        parser_expect!(ctx, 245, 7);
+    ]
+    if ((tok_type == 113) | (tok_type == 120)) [
+        parser_advance!(ctx);
+        r_val = parse_expr!(19, ctx, bindings);
+        if (tok_type == 113) [
+            lhs = ir_emit_raw!(ctx, IR_OP_NEG, 0, -1, r_val, -1, 0, 0);
+        ] else [
+            z_reg = ir_emit_raw!(ctx, IR_OP_CONST, 0, -1, -1, -1, 0, 1 << 32);
+            lhs   = ir_emit_raw!(ctx, IR_OP_CMP, 0, -1, r_val, z_reg, 0, 2 << 32);
+        ]
+    ]
+    if (tok_type == 10) [
+        c_val = out_token.TOK_VAL;
+        parser_advance!(ctx);
+        lhs = emit_const!(ctx, c_val);
+    ]
+    if (tok_type == 9) [
+        sym_id    = out_token.TOK_VAL;
+        tok_flags = out_token.TOK_FLAGS;
+        parser_advance!(ctx);
+        lhs = parse_ident_primary!(min_bp, ctx, bindings, sym_id, tok_flags);
+    ]
+    if (lhs < 0) [
+        sys_exit!(7);
+    ]
+    ret parse_postfix_infix!(min_bp, ctx, bindings, lhs);
 ]

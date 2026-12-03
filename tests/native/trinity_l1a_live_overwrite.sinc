@@ -1,0 +1,16 @@
+// COMPILE_ERROR: 8
+// Test L1a: Overwriting a live unconsumed linear handle without consuming/moving is rejected
+extern fn mmap!();
+
+fn main!() [
+    raw_p = mmap!(0, 4096, 3, 34, -1, 0);
+    if (raw_p < 1) [
+        ret 1;
+    ]
+    raw [
+        buf:8@ = raw_p;
+    ]
+    buf@[0] = 42;
+    buf = 0;
+    ret 0;
+]

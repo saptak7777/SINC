@@ -6,7 +6,7 @@
 const FNV_OFFSET = -3750763034362895579;
 const FNV_PRIME  = 1099511628211;
 
-fn hash_fnv1a(slice) [
+fn hash_fnv1a!(slice) [
     ptr = slice.SLICE_PTR;
     len = slice.SLICE_LEN;
     h   = FNV_OFFSET;

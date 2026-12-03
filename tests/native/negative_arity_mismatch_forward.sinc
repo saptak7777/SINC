@@ -1,0 +1,10 @@
+// COMPILE_ERROR: 6
+// Regression (B2): Forward SINC call with mismatched argument count must be rejected
+fn main() [
+    ret add3(10);
+]
+
+fn add3(a, b, c) [
+    ret a + b + c;
+]
+

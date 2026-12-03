@@ -9,9 +9,9 @@ fn pack_safe_to_elf!(safe_path, elf_path, arena) [
         sys_exit!(1);
     ]
 
-    header_buf = arena_alloc_words!(arena, 4);
-    header_bytes = sys_read!(safe_fd, header_buf, 32);
-    if (header_bytes != 32) [
+    header_buf = arena_alloc_words!(arena, 8);
+    header_bytes = sys_read!(safe_fd, header_buf, 64);
+    if (header_bytes != 64) [
         sys_close!(safe_fd);
         sys_exit!(2);
     ]
@@ -21,7 +21,7 @@ fn pack_safe_to_elf!(safe_path, elf_path, arena) [
     version = format >> 32;
     code_len = header_buf@[1];
     main_offset = header_buf@[2];
-    if ((magic != 1396786245) | (version != 1) | (header_buf@[3] != 32) | (!(main_offset < code_len))) [
+    if ((magic != 1396786245) | (version != 2) | (header_buf@[3] != 64) | (!(main_offset < code_len))) [
         sys_close!(safe_fd);
         sys_exit!(2);
     ]
@@ -32,7 +32,7 @@ fn pack_safe_to_elf!(safe_path, elf_path, arena) [
         sys_exit!(3);
     ]
 
-    image_size = 608 + code_len;
+    image_size = 896 + code_len;
     img = arena_alloc_words!(arena, (image_size + 7) >> 3);
 
     // 1. ELF Header (64 bytes) & Program Header (56 bytes) [Words 0..14]
@@ -53,18 +53,18 @@ fn pack_safe_to_elf!(safe_path, elf_path, arena) [
     img@[14] = 4096; // p_align = 0x1000
 
     // 2. Startup Thunk (40 bytes) [Words 15..19]
-    main_addr = 4194424 + 40 + 448 + main_offset;
+    main_addr = 4194424 + 40 + 736 + main_offset;
     img@[15] = 72 | (139 << 8) | (12 << 16) | (36 << 24) | (72 << 32) | (141 << 40) | (84 << 48) | (36 << 56);
     img@[16] = 8 | (73 << 8) | (137 << 16) | (212 << 24) | (73 << 32) | (187 << 40) | ((main_addr & 65535) << 48);
     img@[17] = ((main_addr >> 16) & 281474976710655) | (65 << 48) | (255 << 56);
     img@[18] = 211 | (72 << 8) | (137 << 16) | (199 << 24) | (72 << 32) | (184 << 40) | (60 << 48);
     img@[19] = 364510094840299520;
 
-    // 3. Thunk Header (448 bytes, 14 Thunks x 32-Byte Stride) [Words 20..75]
+    // 3. Thunk Header (736 bytes, 23 Thunks x 32-Byte Stride) [Words 20..111]
     emit_reverse_thunk_table!(img, 20);
 
     // 4. Read Payload Directly into Contiguous Image Buffer & Single Atomic Write
-    code_bytes = sys_read!(safe_fd, img + 608, code_len);
+    code_bytes = sys_read!(safe_fd, img + 896, code_len);
     sys_close!(safe_fd);
     if (code_bytes != code_len) [
         sys_close!(elf_fd);

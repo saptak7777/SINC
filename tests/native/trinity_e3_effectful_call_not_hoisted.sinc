@@ -1,0 +1,31 @@
+// EXPECT: 50
+// Test E3: Read-effect helper call inside loop is not hoisted past store mutation
+extern fn mmap!();
+
+fn sum_arr!(arr:100@, n:100) [
+    acc = 0;
+    loop (j:100 = 0 .. n) [
+        acc = acc + arr@[j];
+    ]
+    ret acc;
+]
+
+fn main!() [
+    n:100 = 10;
+    raw_p = mmap!(0, 4096, 3, 34, -1, 0);
+    if (raw_p < 1) [
+        ret 1;
+    ]
+    raw [
+        arr:100@ = raw_p;
+    ]
+    loop (k:100 = 0 .. n) [
+        arr@[k] = 1;
+    ]
+    s = 0;
+    loop (i:100 = 0 .. n) [
+        arr@[i] = 5;
+        s = sum_arr!(arr, n);
+    ]
+    ret s;
+]

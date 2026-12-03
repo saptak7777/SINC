@@ -24,7 +24,7 @@ fn stream_read_byte!(stream) [
     ret ch;
 ]
 
-fn stream_peek_byte(stream, offset) [
+fn stream_peek_byte!(stream, offset) [
     pos = stream.STREAM_CURSOR + offset;
     if (!(pos < stream.STREAM_LEN)) [ ret -1; ]
     ptr = stream.STREAM_PTR;

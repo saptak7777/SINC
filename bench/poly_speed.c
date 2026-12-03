@@ -7,10 +7,8 @@ static inline int64_t poly(int64_t x) {
 int64_t bench_run(void) {
     int64_t limit = 100000000;
     int64_t sum = 0;
-    int64_t x = 1;
     for (int64_t idx = 0; idx < limit; idx++) {
-        sum = sum + poly(x);
-        x = x + 1;
+        sum = sum + poly(idx + 1);
     }
     return sum;
 }

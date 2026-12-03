@@ -1,0 +1,17 @@
+// EXPECT: 10
+// Regression (Bug #10): ERLS must never speculate IR_OP_RET or inner branches on false condition
+fn f(c) [
+    if (c) [
+        ret 42;
+    ]
+    ret 10;
+]
+
+fn main() [
+    c = 1;
+    loop (i:2 = 0 .. 1) [
+        c = 0;
+    ]
+    ret f(c);
+]
+

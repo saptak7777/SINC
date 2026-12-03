@@ -35,7 +35,7 @@ fn staff_append_file!(path, trg_code_buf, len_ptr, scratch_buf) [
     ret 0;
 ]
 
-fn staff_str_gt(s1, s2) [
+fn staff_str_gt!(s1, s2) [
     loop (k:256 = 0 .. 256) [
         c1 = s1@[k * 1];
         c2 = s2@[k * 1];
@@ -122,7 +122,7 @@ fn staff_stream_tray!(root_ptr, root_len, sub_word, sub_len, trg_code_buf, len_p
         loop (j:128 = (i + 1) .. count) [
             si = tray@[i];
             sj = tray@[j];
-            if (staff_str_gt(si, sj) != 0) [
+            if (staff_str_gt!(si, sj) != 0) [
                 tray@[i] = sj;
                 tray@[j] = si;
             ]
@@ -289,7 +289,7 @@ fn main!(argc, argv_ptr) [
     total_len = len_ptr@[0];
     w0_hdr = total_len | (1 << 32) | (84 << 56);
     trg_code_buf@[0] = w0_hdr;
-    loop (hk:7 = 1 .. 8) [
+    loop (hk:8 = 1 .. 8) [
         trg_code_buf@[hk] = 0;
     ]
     pad_ptr = trg_code_buf + 64 + total_len;
@@ -304,10 +304,11 @@ fn main!(argc, argv_ptr) [
         if (out_fd < 0) [
             sys_exit!(4);
         ]
-        sys_write!(out_fd, out_payload@[2], 32);
+        sys_write!(out_fd, out_payload@[2], 64);
         sys_write!(out_fd, out_payload@[0], out_payload@[1]);
         sys_close!(out_fd);
     ]
 
     sys_exit!(0);
+    ret 0;
 ]

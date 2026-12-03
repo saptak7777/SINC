@@ -1,8 +1,6 @@
 extern fn mmap!();
 
-fn bench_multi_loop!() [
-    buf = mmap!(0, 65536, 3, 34, -1, 0);
-
+fn multi_loop_kernel!(buf:8192@) [
     loop (i:8192 = 0 .. 8192) [
         buf@[i * 8] = (i * 3 + 1) & 255;
     ]
@@ -20,4 +18,11 @@ fn bench_multi_loop!() [
     ]
 
     ret sum & 255;
+]
+
+fn bench_multi_loop!() [
+    raw [
+        buf:8192@ = mmap!(0, 65536, 3, 34, -1, 0);
+    ]
+    ret multi_loop_kernel!(buf);
 ]

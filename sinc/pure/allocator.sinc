@@ -10,56 +10,40 @@ const ALLOC_POOL_VAL  = 1094571221793;
 fn alloc_event!(v, pref_phys, start, end, loc_map, phys_active_until, func, is_vec, time) [
     st = start@[v];
     en = end@[v];
-    if ((en >> 32) > (st >> 32)) [
-        loc_map@[v] = 64 + func@[14];
-        func@[14] = func@[14] + 1;
-        ret 0;
-    ]
-
-    found = 0;
-    if (is_vec == 1) [
-        if ((pref_phys != ALLOC_NONE) & (pref_phys > 15) & (pref_phys < 46)) [
+    if (!((en >> 32) > (st >> 32))) [
+        end_lo = en & 4294967295;
+        limit = 10 + (18 * (is_vec == 1));
+        pref_ok = (pref_phys > 17) & (pref_phys < 46);
+        if (is_vec != 1) [
+            pref_ok = 0;
+            if (pref_phys < 16) [
+                pref_ok = (58318 >> pref_phys) & 1;
+            ]
+        ]
+        if (pref_ok != 0) [
             if (!(phys_active_until@[pref_phys] > time)) [
                 loc_map@[v] = pref_phys;
-                phys_active_until@[pref_phys] = en & 4294967295;
-                found = 1;
+                phys_active_until@[pref_phys] = end_lo;
+                ret 0;
             ]
         ]
-        loop (slot:30 = 0 .. 30) [
-            if (found == 0) [
-                phys = 16 + slot;
-                if (!(phys_active_until@[phys] > time)) [
-                    loc_map@[v] = phys;
-                    phys_active_until@[phys] = en & 4294967295;
-                    found = 1;
-                ]
-            ]
-        ]
-    ] else [
-        // Bitmask (58318) of allocatable general-purpose registers
-        if ((pref_phys < 16) & (((58318 >> pref_phys) & 1) != 0)) [
-            if (!(phys_active_until@[pref_phys] > time)) [
-                loc_map@[v] = pref_phys;
-                phys_active_until@[pref_phys] = en & 4294967295;
-                found = 1;
-            ]
-        ]
-        loop (slot:10 = 0 .. 10) [
-            if (found == 0) [
+        loop (slot = 0 .. limit) [
+            phys = 18 + slot;
+            if (is_vec != 1) [
                 phys = (ALLOC_POOL_VAL >> (slot * 4)) & 15;
-                if (!(phys_active_until@[phys] > time)) [
-                    loc_map@[v] = phys;
-                    phys_active_until@[phys] = en & 4294967295;
-                    found = 1;
-                ]
+            ]
+            if (!(phys_active_until@[phys] > time)) [
+                loc_map@[v] = phys;
+                phys_active_until@[phys] = end_lo;
+                ret 0;
             ]
         ]
     ]
-
-    if (found == 0) [
-        loc_map@[v] = 64 + func@[14];
-        func@[14] = func@[14] + 1;
+    if (is_vec == 1) [
+        sys_exit!(95);
     ]
+    loc_map@[v] = 64 + func@[14];
+    func@[14] = func@[14] + 1;
     ret 0;
 ]
 
@@ -91,25 +75,16 @@ fn run_allocation_pass!(param_cnt, tape_len, max_reg, start, end, loc_map, phys_
             if ((st & 4294967295) == time) [
                 dst_is_vec = is_vec@[dst];
                 coalesced = 0;
-                if (opcode_t == 4) [
+                if ((opcode_t == 4) & ((time + 1) < tape_len)) [
                     bin_src1 = w1 & 4294967295;
-                    if ((time + 1) < tape_len) [
-                        nxt_w0 = tape_ptr@[((time + 1) * 4)];
-                        nxt_w1 = tape_ptr@[((time + 1) * 4 + 1)];
-                        if ((nxt_w0 & 255) == 9) [
-                            nxt_src1 = nxt_w1 & 4294967295;
-                            if (nxt_src1 == dst) [
-                                nxt_dst = (nxt_w0 >> 16) & 65535;
-                                if ((nxt_dst != 65535) & (nxt_dst == bin_src1)) [
-                                    nxt_loc = loc_map@[nxt_dst];
-                                    if (nxt_loc < 64) [
-                                        if ((dst_is_vec == 1) == (nxt_loc > 15)) [
-                                            loc_map@[dst] = nxt_loc;
-                                            coalesced = 1;
-                                        ]
-                                    ]
-                                ]
-                            ]
+                    nxt_w0 = tape_ptr@[((time + 1) * 4)];
+                    nxt_w1 = tape_ptr@[((time + 1) * 4 + 1)];
+                    nxt_dst = (nxt_w0 >> 16) & 65535;
+                    if (((nxt_w0 & 255) == 9) & ((nxt_w1 & 4294967295) == dst) & (nxt_dst != 65535) & (nxt_dst == bin_src1)) [
+                        nxt_loc = loc_map@[nxt_dst];
+                        if ((nxt_loc < 64) & ((dst_is_vec == 1) == (nxt_loc > 15)) & (!(end@[dst] > end@[nxt_dst]))) [
+                            loc_map@[dst] = nxt_loc;
+                            coalesced = 1;
                         ]
                     ]
                 ]
@@ -180,7 +155,7 @@ fn allocate_registers!(arena, func) [
                 end@[dst] = packed_end;
                 dst_role = (w0 >> 32) & 65535;
                 if (((dst_role & 1) != 0) & (opcode != 7)) [
-                    is_vec@[dst] = dst_role;
+                    is_vec@[dst] = 1;
                 ]
             ]
 
@@ -250,7 +225,6 @@ fn allocate_registers!(arena, func) [
 
     run_allocation_pass!(param_cnt, tape_len, max_reg, start, end, loc_map, phys_active_until, func, tape_ptr, is_vec);
 
-    func@[3] = is_vec;
     func@[11] = loc_map;
     func@[13] = end;
     ret 0;

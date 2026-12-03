@@ -1,0 +1,9 @@
+// COMPILE_ERROR: 7
+// Test: handle type :N@ is rejected on loop induction variable
+fn main() [
+    sum = 0;
+    loop (i:8@ = 0 .. 4) [
+        sum = sum + i;
+    ]
+    ret sum;
+]

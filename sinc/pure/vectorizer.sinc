@@ -4,7 +4,7 @@
 // Architecture: Single-Pass Dependency Check & 8-Lane ZMM Body Stamp
 // ==========================================
 
-fn ir_vectorizer!(func_desc, tape_ptr, header_idx, latch_idx, hoist_target, max_reg, vec_scratch) [
+fn ir_vectorizer!(func_desc, tape_ptr, header_idx, latch_idx, hoist_target, max_reg, vec_scratch, loop_latches) [
     if (latch_idx < 6) [
         ret 0;
     ]
@@ -26,9 +26,6 @@ fn ir_vectorizer!(func_desc, tape_ptr, header_idx, latch_idx, hoist_target, max_
 
     has_branch = 0;
     acc_v = 65535;
-    sec_iv = 65535;
-    sec_tmp = 65535;
-    sec_step = 65535;
     has_stores = 0;
 
     // 1. Unified Loop Body Analysis: Purity, IV/Accumulator Discovery & Use-Def Tracking
@@ -40,7 +37,7 @@ fn ir_vectorizer!(func_desc, tape_ptr, header_idx, latch_idx, hoist_target, max_
             if (b_op > 1) [
                 b_dst = (bw0 >> 16) & 65535;
                 b_sc = (bw0 >> 8) & 255;
-                if ((((bw0 >> 48) & 255) > 2) | (b_op == 3)) [
+                if ((((bw0 >> 48) & 255) > 2) | (((660 >> b_op) & 1) == 0)) [
                     has_branch = 1;
                 ]
                 bw1 = tape_ptr@[(bi_off + 1)];
@@ -53,77 +50,98 @@ fn ir_vectorizer!(func_desc, tape_ptr, header_idx, latch_idx, hoist_target, max_
                         ]
                     ]
                 ]
-                if ((b_dst != 65535) & (b_dst != loop_var)) [
-                    if ((used_before_def@[b_dst] == 1) & (b_dst != acc_v) & (b_dst != sec_iv)) [
-                        has_branch = 1;
+                if ((b_op == 7) & (defined_in_body@[b_dst] == 0)) [
+                    used_before_def@[b_dst] = 1;
+                ]
+                if ((b_dst != 65535) & (b_dst != loop_var) & (b_op != 7)) [
+                    if ((used_before_def@[b_dst] == 1) | ((b_op == 9) & (b_sc == 1) & (defined_in_body@[b_dst] == 0))) [
+                        if (acc_v == 65535) [
+                            acc_v = b_dst;
+                        ]
+                        if (b_dst != acc_v) [
+                            has_branch = 1;
+                        ]
                     ]
-                    defined_in_body@[b_dst] = b_dst + 1;
+                    defined_in_body@[b_dst] = 1;
                 ]
                 if ((b_op == 2) | (b_op == 7)) [
-                    if ((s2 != loop_var) | (b_sc != 8)) [
+                    if ((s2 != loop_var) | (b_sc != 8) | ((b_op == 7) & (((bw0 >> 58) & 1) == 0))) [
                         has_branch = 1;
                     ]
                     if (b_op == 7) [
-                        if (b_dst == loop_var) [
-                            has_branch = 1;
-                        ]
                         has_stores = 1;
                     ]
                 ]
                 if (b_op == 4) [
-                    if ((b_sc == 3) | (((b_sc == 7) | (b_sc == 8)) & ((s2 == loop_var) | (defined_in_body@[s2] != 0)))) [
+                    if (((503 >> b_sc) & 1) == 0) [
                         has_branch = 1;
-                    ]
-                    nw0 = tape_ptr@[((bi + 1) * 4)];
-                    ndst = (nw0 >> 16) & 65535;
-                    root_acc = bw1 & 4294967295;
-                    if (defined_in_body@[root_acc] != 0) [
-                        root_acc = defined_in_body@[root_acc] - 1;
-                    ]
-                    if (b_sc == 0) [
-                        if (s2 == ndst) [
-                            root_acc = s2;
-                        ]
-                        defined_in_body@[b_dst] = root_acc + 1;
-                    ]
-                    if (((nw0 & 255) == 9) & (b_sc < 2) & (ndst == root_acc) & ((tape_ptr@[((bi + 1) * 4 + 1)] & 4294967295) == b_dst)) [
-                        if (acc_v == 65535) [
-                            acc_v = ndst;
-                        ]
-                        if ((ndst != acc_v) & (sec_iv == 65535) & (defined_in_body@[s2] == 0)) [
-                            sec_iv = ndst;
-                            sec_tmp = b_dst;
-                            sec_step = s2;
-                        ]
                     ]
                 ]
             ]
         ]
     ]
 
-    // 2. AVX-512 Role Stamping
-    if ((has_branch == 0) & ((acc_v != 65535) | (has_stores == 1))) [
-        func_desc@[9] = 1;
-        tape_ptr@[((latch_idx - 2) * 4)] = tape_ptr@[((latch_idx - 2) * 4)] | (ROLE_VEC_INDUCT << 32);
-        loop (vbi:1000 = header_idx .. body_end) [
-            vbi_off = vbi * 4;
-            vb_dst = (tape_ptr@[vbi_off] >> 16) & 65535;
-            if ((tape_ptr@[vbi_off] >> 56) == 2) [
-                hoist_target@[vbi] = header_idx;
-                if (vb_dst == sec_step) [
-                    func_desc@[9] = tape_ptr@[(vbi_off + 2)];
-                    tape_ptr@[(vbi_off + 2)] = func_desc@[9] * 8;
+    // 2. Positive Reduction Closure Check (Prefix / Geometric / Escape Rejection)
+    if ((has_branch == 0) & (acc_v != 65535)) [
+        loop (zi:10000000 = 0 .. (max_reg + 1)) [
+            used_before_def@[zi] = 0;
+        ]
+        used_before_def@[acc_v] = 1;
+        loop (ci:1000 = header_idx .. body_end) [
+            cw0 = tape_ptr@[(ci * 4)];
+            c_op = cw0 & 255;
+            if ((hoist_target@[ci] == 4294967295) & (c_op > 1)) [
+                c_dst = (cw0 >> 16) & 65535;
+                cw1 = tape_ptr@[(ci * 4 + 1)];
+                cs1 = cw1 & 4294967295;
+                cs2 = (cw1 >> 32) & 4294967295;
+                m1 = (cs1 != 4294967295) & used_before_def@[(cs1 * (cs1 < (max_reg + 1)))];
+                m2 = (cs2 != 4294967295) & (((cw0 >> 56) & 2) == 0) & used_before_def@[(cs2 * (cs2 < (max_reg + 1)))];
+                md = (c_op == 7) & used_before_def@[(c_dst * (c_dst < (max_reg + 1)))];
+                ok_red = (c_op == 4) & (m1 != m2) & ((((cw0 >> 8) & 255) == 0) | ((((cw0 >> 8) & 255) == 1) & (m2 == 0)));
+                if (ok_red != 0) [
+                    used_before_def@[c_dst] = 1;
                 ] else [
-                    tape_ptr@[vbi_off] = tape_ptr@[vbi_off] | (ROLE_VEC_8LANE << 32);
+                    if ((((m1 | m2 | md) != 0) & (!((c_op == 9) & (c_dst == acc_v) & (m1 != 0)))) | ((c_op == 9) & (c_dst == acc_v) & (m1 == 0))) [
+                        ret 0;
+                    ]
                 ]
             ]
-            if (hoist_target@[vbi] == 4294967295) [
-                if (vb_dst == sec_iv) [
-                    tape_ptr@[vbi_off] = tape_ptr@[vbi_off] | (ROLE_VEC_INDUCT << 32);
+        ]
+    ]
+
+    // 3. AVX-512 Role Stamping & Loop-Local Reduction Splitting
+    if ((has_branch == 0) & ((acc_v != 65535) | (has_stores == 1))) [
+        z_iv = func_desc@[2];
+        func_desc@[2] = z_iv + 1;
+        z_acc = 0;
+        if (acc_v != 65535) [
+            z_acc = func_desc@[2];
+            func_desc@[2] = z_acc + 1;
+            loop_latches@[latch_idx] = loop_latches@[latch_idx] | ((acc_v | (z_acc << 16)) << 32);
+        ]
+        loop_latches@[header_idx] = loop_latches@[header_idx] | ((z_iv | (z_acc << 16)) << 32);
+        func_desc@[9] = 1;
+        loop (vbi:1000 = header_idx .. body_end) [
+            vbi_off = vbi * 4;
+            vb_w0 = tape_ptr@[vbi_off];
+            vb_op = vb_w0 & 255;
+            vb_dst = (vb_w0 >> 16) & 65535;
+            if ((hoist_target@[vbi] == 4294967295) & (((vb_w0 >> 56) & 2) != 0)) [
+                hoist_target@[vbi] = header_idx;
+                tape_ptr@[vbi_off] = vb_w0 | (ROLE_VEC_8LANE << 32);
+            ]
+            if ((hoist_target@[vbi] == 4294967295) & (vb_op != 0)) [
+                if (vb_dst != 65535) [
+                    new_dst = vb_dst + ((vb_dst == acc_v) * (z_acc - acc_v)) + ((vb_dst == loop_var) * (z_iv - loop_var));
+                    tape_ptr@[vbi_off] = (vb_w0 & -4294901761) | (new_dst << 16) | (ROLE_VEC_8LANE << 32);
                 ]
-                if ((vb_dst != 65535) & (vb_dst != loop_var) & (vb_dst != sec_iv) & (vb_dst != sec_tmp)) [
-                    tape_ptr@[vbi_off] = tape_ptr@[vbi_off] | (ROLE_VEC_8LANE << 32);
-                ]
+                vb_w1 = tape_ptr@[(vbi_off + 1)];
+                vs1 = vb_w1 & 4294967295;
+                vs2 = (vb_w1 >> 32) & 4294967295;
+                ns1 = vs1 + ((vs1 == acc_v) * (z_acc - acc_v)) + ((vs1 == loop_var) * (z_iv - loop_var) * (vb_op != 2) * (vb_op != 7));
+                ns2 = vs2 + ((vs2 == acc_v) * (z_acc - acc_v) * (((vb_w0 >> 56) & 2) == 0)) + ((vs2 == loop_var) * (z_iv - loop_var) * (vb_op != 2) * (vb_op != 7) * (((vb_w0 >> 56) & 2) == 0));
+                tape_ptr@[(vbi_off + 1)] = ns1 | (ns2 << 32);
             ]
         ]
         tape_ptr@[(body_end * 4 + 2)] = 8;

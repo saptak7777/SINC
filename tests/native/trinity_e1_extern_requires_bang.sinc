@@ -1,0 +1,11 @@
+// COMPILE_ERROR: 5
+// Test E1: extern fn without trailing '!' is rejected
+extern fn write();
+
+fn calc_pure(buf) [
+    ret write(1, buf, 0);
+]
+
+fn main() [
+    ret calc_pure(0);
+]

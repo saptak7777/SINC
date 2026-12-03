@@ -1,0 +1,15 @@
+// EXPECT: 42
+// Test: commutative swap preserves resolved src1 alias across non-inlined boundary
+fn test_swap(y) [
+    if (y < 0) [
+        ret 0;
+    ]
+    c = 10;
+    res = c + y;
+    c = 99;
+    ret res;
+]
+
+fn main() [
+    ret test_swap(32);
+]

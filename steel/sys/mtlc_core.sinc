@@ -1,0 +1,120 @@
+// ==========================================
+// steel/sys/mtlc_core.sinc
+// MTLC OS-Neutral Execution & 2-Tier L1D Core-Leader Sync Protocol
+// (Uses only data_mtlc lenses and mtlc_hal_* hooks; zero OS syscalls.
+//  Sync contract: x86-64 TSO release-store order — RES/PAIR_SUM precede DONE,
+//  and wait loops reload DONE from memory each spin. Work-ctx sharing across
+//  workers is unchecked/manual: callers must partition writable slices by tid.)
+// ==========================================
+
+fn mtlc_wait_slot_done!(slot_ptr, expected_epoch) [
+    loop (iter = 0 .. 1000000000) [
+        if (slot_ptr.MTLC_SLOT_DONE == expected_epoch) [
+            ret MTLC_OK;
+        ]
+        mtlc_hal_pause!();
+    ]
+    ret MTLC_ERR_FAIL;
+]
+
+fn mtlc_worker_wait!(slot_ptr, last_epoch) [
+    hdr = slot_ptr.MTLC_SLOT_POOL;
+    epoch_ptr = hdr + (MTLC_EPOCH << 3);
+    loop (iter = 0 .. 1000000000) [
+        cur = hdr.MTLC_EPOCH;
+        if (cur == MTLC_EPOCH_SHUTDOWN) [
+            ret 0;
+        ]
+        if (cur != last_epoch) [
+            ret cur;
+        ]
+        if (iter < MTLC_SPIN_ITERS) [
+            mtlc_hal_pause!();
+        ] else [
+            mtlc_hal_wait_idle!(epoch_ptr, last_epoch);
+        ]
+    ]
+    ret 0;
+]
+
+fn mtlc_worker_done!(slot_ptr, epoch, res) [
+    slot_ptr.MTLC_SLOT_RES = res;
+    if ((slot_ptr.MTLC_SLOT_TID & 1) == 0) [
+        sib_ptr = slot_ptr + (MTLC_SLOT_WORDS << 3);
+        rc = mtlc_wait_slot_done!(sib_ptr, epoch);
+        if (rc < 0) [
+            ret rc;
+        ]
+        slot_ptr.MTLC_SLOT_PAIR_SUM = res + sib_ptr.MTLC_SLOT_RES;
+    ]
+    slot_ptr.MTLC_SLOT_DONE = epoch;
+    ret MTLC_OK;
+]
+
+fn mtlc_dispatch_tile!(hdr, tid) [
+    a0 = hdr.MTLC_ARG0 + ((tid * hdr.MTLC_CAP0) << 3);
+    a1 = hdr.MTLC_ARG1 + ((tid * hdr.MTLC_CAP1) << 3);
+    a2 = hdr.MTLC_ARG2 + ((tid * hdr.MTLC_CAP2) << 3);
+    ret mtlc_hal_call_tile!(hdr.MTLC_ENTRY_PTR, a0, a1, a2, hdr.MTLC_ARG3, hdr.MTLC_ARG4);
+]
+
+fn mtlc_run!(hdr, out, in0, in1, shared, scalar, n_words) [
+    p_cnt = hdr.MTLC_PHYS_CORES;
+    w_cnt = hdr.MTLC_THREADS;
+    w_mask = hdr.MTLC_WRITE_MASK;
+    hdr.MTLC_ARG0 = out;
+    hdr.MTLC_ARG1 = in0;
+    hdr.MTLC_ARG2 = in1;
+    hdr.MTLC_ARG3 = shared;
+    hdr.MTLC_ARG4 = scalar;
+    out_end = out + ((w_cnt * hdr.MTLC_CAP0) << 3);
+    if ((n_words < 0) | (((w_mask & 1) != 0) & (((out & 63) != 0) | (!(out < out_end))))) [
+        mtlc_hal_fail!(45);
+    ]
+    loop (i:4 = 0 .. 4) [
+        cap = hdr@[(MTLC_CAP0 + i)];
+        if (cap > 0) [
+            arg = hdr@[(MTLC_ARG0 + i)];
+            if ((arg < 4096) | ((i < 3) & (n_words < (w_cnt * cap)))) [
+                mtlc_hal_fail!(45);
+            ]
+            if ((i > 0) & ((w_mask & 1) != 0)) [
+                span = cap << 3;
+                if (i < 3) [
+                    span = (w_cnt * cap) << 3;
+                ]
+                base_end = arg + span;
+                if ((!(arg < base_end)) | ((arg < out_end) & (out < base_end))) [
+                    mtlc_hal_fail!(45);
+                ]
+            ]
+        ]
+    ]
+
+    slots = hdr.MTLC_SLOTS_PTR;
+    next_ep = hdr.MTLC_HOST_EPOCH + 1;
+    hdr.MTLC_HOST_EPOCH = next_ep;
+    mtlc_hal_fence!();
+    hdr.MTLC_EPOCH = next_ep;
+    mtlc_hal_wake!(hdr + (MTLC_EPOCH << 3), w_cnt - 1);
+    res0 = mtlc_dispatch_tile!(hdr, 0);
+    mtlc_worker_done!(slots, next_ep, res0);
+    loop (p = 1 .. p_cnt) [
+        slot_ptr = slots + ((p << MTLC_PAIR_SHIFT) << 3);
+        rc = mtlc_wait_slot_done!(slot_ptr, next_ep);
+        if (rc < 0) [
+            ret rc;
+        ]
+    ]
+    ret MTLC_OK;
+]
+
+fn mtlc_fold_pairs!(hdr) [
+    p_cnt = hdr.MTLC_PHYS_CORES;
+    slots = hdr.MTLC_SLOTS_PTR;
+    total = 0;
+    loop (p = 0 .. p_cnt) [
+        total = total + slots@[((p << MTLC_PAIR_SHIFT) + MTLC_SLOT_PAIR_SUM)];
+    ]
+    ret total;
+]

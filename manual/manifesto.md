@@ -16,7 +16,7 @@ If you look at modern systems languages, they have become incredibly complex. Th
 
 SINC is an experimental exploration: a **prototype with no guarantees**, built around a single main objective—to explore a completely different type of compiler built for **SSS: Speed, Safety, Simplicity**. We reject unnecessary complexity.
 
-I threw out user-defined structs, garbage collection, and hidden control flow. I want SINC to be simple, but simple doesn't mean it generates unoptimized binary that is slow in runtime. Every single line of SINC compiles down to raw x86-64 machine instructions without any middleman. And the whole compiler core—lexing, parsing, register allocation, optimization, and code generation—is implemented in roughly **4,200 lines of SINC code**, and it compiles itself in about **4 to 5.5 milliseconds wall-clock / ~3.4 ms CPU user time**.
+I threw out user-defined structs, garbage collection, and hidden control flow. I want SINC to be simple, but simple doesn't mean it generates unoptimized binary that is slow in runtime. Every single line of SINC compiles down to raw x86-64 machine instructions without any middleman. And the whole compiler core—lexing, parsing, register allocation, optimization, and code generation—is implemented in **`3,705` lines of SINC code**, and it compiles itself in about **4 to 5.5 milliseconds wall-clock / ~3.4 ms CPU user time**.
 
 
 ---

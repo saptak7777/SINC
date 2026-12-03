@@ -1,0 +1,7 @@
+// COMPILE_ERROR: 15
+// Test: bounded integer idx:16 cannot initialize :8@ handle after META_NONNULL removal
+fn main!() [
+    idx:16 = 2;
+    buf:8@ = idx;
+    ret buf@[0];
+]

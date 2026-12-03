@@ -1,0 +1,15 @@
+// COMPILE_ERROR: 15
+// Test R3c: Constant .FIELD access beyond :N handle capacity is rejected
+extern fn mmap!();
+const BIG_OFF = 1000000;
+
+fn main!() [
+    raw_p = mmap!(0, 4096, 3, 34, -1, 0);
+    if (raw_p < 1) [
+        ret 1;
+    ]
+    raw [
+        buf:4@ = raw_p;
+    ]
+    ret buf.BIG_OFF;
+]

@@ -1,0 +1,26 @@
+// EXPECT: 42
+// REQUIRE_INSN: mov.*0x2a
+// Test: corner-theorem CMP interval folding and sound BIN_SUB non-negative guard
+extern fn mmap!();
+
+fn main!() [
+    raw_p = mmap!(0, 4096, 3, 34, -1, 0);
+    if (raw_p < 1) [
+        ret 1;
+    ]
+    raw [
+        buf:8@ = raw_p;
+    ]
+    buf@[0] = 0;
+    buf@[1] = 3;
+    x = buf@[0] & 3;
+    y = buf@[1] & 3;
+    s = x + y;
+    ok = (s < 7) & ((s > 6) == 0) & ((s == 8) == 0) & ((s != 9) == 1);
+    res = ok * 42;
+    d = x - y;
+    if (d < 0) [
+        ret res;
+    ]
+    ret 1;
+]

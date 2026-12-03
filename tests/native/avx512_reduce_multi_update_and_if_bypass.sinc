@@ -1,0 +1,46 @@
+// EXPECT: 42
+// REQUIRE_INSN: zmm
+// Test: Multi-update reduction inside loop + outer if/else bypassing vectorized reduction
+extern fn mmap!();
+
+fn if_bypass(flag) [
+    acc = 100;
+    if (flag == 1) [
+        acc = 200;
+    ] else [
+        loop (i:16 = 0 .. 16) [
+            acc = acc + i + 1;
+        ]
+    ]
+    ret acc;
+]
+
+fn run_dual_arr!(arr:16@, brr:16@) [
+    loop (k:16 = 0 .. 16) [
+        arr@[k] = k + 1;
+        brr@[k] = k * 2;
+    ]
+    acc2 = 3;
+    loop (m:16 = 0 .. 16) [
+        acc2 = acc2 + arr@[m];
+        acc2 = acc2 + brr@[m];
+    ]
+    if (acc2 != 379) [
+        ret 3;
+    ]
+    ret 42;
+]
+
+fn main!() [
+    if (if_bypass(1) != 200) [
+        ret 1;
+    ]
+    if (if_bypass(0) != 236) [
+        ret 2;
+    ]
+    raw [
+        arr:16@ = mmap!(0, 4096, 3, 34, -1, 0);
+        brr:16@ = mmap!(0, 4096, 3, 34, -1, 0);
+    ]
+    ret run_dual_arr!(arr, brr);
+]

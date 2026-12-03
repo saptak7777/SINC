@@ -1,0 +1,15 @@
+// COMPILE_ERROR: 15
+// Test R3a: Bounded scalar rejects out-of-range assignment
+extern fn mmap!();
+
+fn main!() [
+    raw_p = mmap!(0, 4096, 3, 34, -1, 0);
+    if (raw_p < 1) [
+        ret 1;
+    ]
+    raw [
+        arr:4@ = raw_p;
+    ]
+    idx:4 = 1000000;
+    ret arr@[idx];
+]

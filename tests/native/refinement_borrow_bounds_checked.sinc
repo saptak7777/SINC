@@ -1,7 +1,15 @@
 // COMPILE_ERROR: 15
 // Test: Borrowed slice preserves capacity bound and rejects out-of-bounds access
-fn main() [
-    buf:64 = 0;
+extern fn mmap!();
+
+fn main!() [
+    raw_p = mmap!(0, 4096, 3, 34, -1, 0);
+    if (raw_p < 1) [
+        ret 1;
+    ]
+    raw [
+        buf:64@ = raw_p;
+    ]
     p = buf~;
     val = p@[100];
     ret val;

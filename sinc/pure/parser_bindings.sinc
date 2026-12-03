@@ -10,7 +10,7 @@ fn bindings_init!(bindings, sym_count) [
     ret 0;
 ]
 
-fn bindings_branch_close!(journal, bindings, mark, then_lin) [
+fn bindings_branch_close!(journal, bindings, mark, then_lin, val_meta) [
     b_start = mark;
     if (!(then_lin < 0)) [
         b_start = mark + then_lin;
@@ -24,17 +24,19 @@ fn bindings_branch_close!(journal, bindings, mark, then_lin) [
             sym_id = journal@[j_off];
             old_w0 = journal@[(j_off + 1)];
             cur_w0 = bindings@[sym_id];
+            old_lin = ((old_w0 & 255) == 1) & ((val_meta@[((old_w0 >> 8) & 16777215)] & META_LINEAR) != 0);
+            cur_lin = ((cur_w0 & 255) == 1) & ((val_meta@[((cur_w0 >> 8) & 16777215)] & META_LINEAR) != 0);
 
+            if ((old_lin == 0) & (cur_lin != 0)) [
+                sys_exit!(4);
+            ]
             if (old_w0 == 0) [
-                if ((cur_w0 & 255) == 2) [
-                    sys_exit!(4);
-                ]
                 bindings@[sym_id] = 0;
             ] else [
                 if (then_lin < 0) [
                     bindings@[sym_id] = old_w0;
                 ]
-                if ((old_w0 & 255) == 2) [
+                if (old_lin != 0) [
                     if (then_lin < 0) [
                         dst_off = 1 + ((mark + lin_cnt) * 2);
                         journal@[dst_off] = sym_id;
@@ -57,7 +59,7 @@ fn bindings_branch_close!(journal, bindings, mark, then_lin) [
     loop (ti:10000 = 0 .. then_lin) [
         j_off = 1 + ((mark + ti) * 2);
         sym_id = journal@[j_off];
-        if ((bindings@[sym_id] & 255) != 3) [
+        if ((bindings@[sym_id] & 255) != 2) [
             sys_exit!(3);
         ]
     ]
@@ -65,29 +67,38 @@ fn bindings_branch_close!(journal, bindings, mark, then_lin) [
     ret 0;
 ]
 
-fn bindings_touch!(journal, bindings, sym_id, assign, is_linear, type_payload, val_id) [
+fn bindings_touch!(journal, bindings, val_meta, sym_id, mode, new_val) [
     w0 = bindings@[sym_id];
     state = w0 & 255;
-    if ((state == 3) | ((state == 0) & ((assign & 3) == 0))) [
-        sys_exit!(8);
+    val_id = (w0 >> 8) & 16777215;
+    if (mode == 1) [
+        if ((state == 1) & ((val_meta@[val_id] & META_HANDLE) != 0)) [
+            sys_exit!(8);
+        ]
+    ] else [
+        if (state != 1) [
+            sys_exit!(8);
+        ]
+        vm = val_meta@[val_id];
+        if ((vm & META_HANDLE) != 0) [
+            if (((mode == 3) & ((vm & META_LINEAR) == 0)) | (mode == 0)) [
+                sys_exit!(8);
+            ]
+        ]
+        if ((mode != 3) | ((vm & META_HANDLE) == 0)) [
+            ret val_id;
+        ]
     ]
 
-    if ((state == 0) | (assign == 1) | ((state == 2) & (assign == 0) & (is_linear != 0))) [
-        l_cnt = journal@[0];
-        l_off = 1 + (l_cnt * 2);
-        journal@[l_off] = sym_id;
-        journal@[(l_off + 1)] = w0;
-        journal@[0] = l_cnt + 1;
+    l_cnt = journal@[0];
+    l_off = 1 + (l_cnt * 2);
+    journal@[l_off] = sym_id;
+    journal@[(l_off + 1)] = w0;
+    journal@[0] = l_cnt + 1;
+    if (mode == 1) [
+        bindings@[sym_id] = 1 | (new_val << 8);
+        ret new_val;
     ]
-
-    if ((state == 0) | (assign == 1)) [
-        new_state = 1 + (is_linear != 0);
-        bindings@[sym_id] = new_state | (val_id << 8) | (type_payload << 32);
-        ret val_id;
-    ]
-
-    if ((state == 2) & (assign == 0) & (is_linear != 0)) [
-        bindings@[sym_id] = (w0 & -256) | 3;
-    ]
-    ret (w0 >> 8) & 16777215;
+    bindings@[sym_id] = 2 | (val_id << 8);
+    ret val_id;
 ]

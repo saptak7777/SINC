@@ -12,6 +12,7 @@ deps [
     steel/sys/sys.sinc;
     steel/sys/arena.sinc;
     steel/sys/thunk_emitter.sinc;
+    steel/data/slice.sinc;
     steel/pure/hash.sinc;
     lit/data/lit_defs.sinc;
     lit/pure/safe_header.sinc;

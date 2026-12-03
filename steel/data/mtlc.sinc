@@ -1,0 +1,84 @@
+// ==========================================
+// steel/data/mtlc.sinc
+// MTLC (More Threads Less Cores) ABI & Constant Lenses
+// ==========================================
+
+// Header Word Offsets (40 words = 320 bytes, 64B cache-line isolated)
+// Line 0 (words 0..7): static topology & loaded cell metadata
+const MTLC_PHYS_CORES      = 0;
+const MTLC_THREADS         = 1;
+const MTLC_SLOTS_PTR       = 2;
+const MTLC_CPUS_PTR        = 3;
+const MTLC_SAFE_BASE       = 4;
+const MTLC_SAFE_SIZE       = 5;
+const MTLC_ENTRY_PTR       = 6;
+const MTLC_LAUNCHED        = 7;
+
+// Line 1 (words 8..15): host-write / worker-read dispatch cache line
+const MTLC_EPOCH           = 8;
+const MTLC_ARG0            = 9;
+const MTLC_ARG1            = 10;
+const MTLC_ARG2            = 11;
+const MTLC_ARG3            = 12;
+const MTLC_ARG4            = 13;
+
+// Line 2 (words 16..23): host-private epoch counter
+const MTLC_HOST_EPOCH      = 16;
+
+// Lines 3..4 (words 24..39): host affinity mask saved before pinning Worker 0
+const MTLC_SAVED_MASK      = 24;
+
+// Line 5 (words 40..47): loaded worker .safe v2 certificate contract
+const MTLC_WRITE_MASK      = 40;
+const MTLC_CAP0            = 41;
+const MTLC_CAP1            = 42;
+const MTLC_CAP2            = 43;
+const MTLC_CAP3            = 44;
+const MTLC_H_MASK          = 45;
+
+const MTLC_HDR_WORDS       = 48;
+const MTLC_EPOCH_SHUTDOWN  = 1073741824;
+
+// Per-Worker Slot Word Offsets (32 words = 256 bytes, 64B-aligned stride)
+// Line 0 (words 0..7): worker identity, sync flags, scalar result, local pair fold
+const MTLC_SLOT_POOL       = 0;
+const MTLC_SLOT_TID        = 1;
+const MTLC_SLOT_CPU        = 2;
+const MTLC_SLOT_INIT_ACK   = 4;
+const MTLC_SLOT_DONE       = 5;
+const MTLC_SLOT_RES        = 6;
+const MTLC_SLOT_PAIR_SUM   = 7;
+
+// Line 1 (word 8): kernel CLONE_CHILD_CLEARTID futex word
+const MTLC_SLOT_CTID       = 8;
+
+// Lines 2..3 (words 16..31): worker-private 128B affinity mask
+const MTLC_SLOT_MASK       = 16;
+const MTLC_SLOT_WORDS      = 32;
+const MTLC_SLOT_SHIFT      = 5;
+const MTLC_PAIR_SHIFT      = 6;
+
+// Limits & Geometry Constants
+const MTLC_MAX_CPUS        = 256;
+const MTLC_CPUSET_WORDS    = 16;
+const MTLC_CPUSET_BYTES    = 128;
+const MTLC_MAX_WORKERS     = 64;
+// 32 KiB stack + 1 KiB L1D set-stagger stride (prevents SMT 4K stack aliasing)
+const MTLC_STACK_BYTES     = 33792;
+const MTLC_STACK_WORDS     = 4224;
+const MTLC_SPIN_ITERS      = 256;
+
+// SAFE Worker Validation Limits
+const MTLC_SAFE_MAGIC      = 1396786245;
+const MTLC_SAFE_VERSION    = 2;
+const MTLC_SAFE_ALIGN      = 64;
+const MTLC_PAGE_SIZE       = 4096;
+const MTLC_PAGE_MASK       = 4095;
+const MTLC_THUNK_BYTES     = 736;
+const MTLC_PROT_RX         = 5;
+const MTLC_MAX_CODE_BYTES  = 16777216;
+
+// Fail-Fast Status Codes
+const MTLC_OK              = 0;
+const MTLC_ERR_FAIL        = -1;
+const MTLC_ERR_NOT_SMT     = -3;

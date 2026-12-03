@@ -82,4 +82,5 @@ fn main!(argc, argv_ptr) [
 
     hound_session!(arena, target_path);
     sys_exit!(0);
+    ret 0;
 ]

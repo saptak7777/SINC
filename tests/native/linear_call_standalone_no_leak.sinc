@@ -1,12 +1,20 @@
 // EXPECT: 20
 // Test: Standalone function call with linear argument must not leak linearity to subsequent scalar
+extern fn mmap!();
+
 fn consume_it!(p) [
     ret 0;
 ]
 
 fn main!() [
-    packet:8 = 10;
-    consume_it!(packet);
+    raw_p = mmap!(0, 4096, 3, 34, -1, 0);
+    if (raw_p < 1) [
+        ret 1;
+    ]
+    raw [
+        packet:8@ = raw_p;
+    ]
+    consume_it!(packet~);
     x = 10;
     a = x;
     b = x;

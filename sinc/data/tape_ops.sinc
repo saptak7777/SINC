@@ -30,7 +30,7 @@ fn tape_clone!(arena, src_tape, len) [
     ret dst;
 ]
 
-fn tape_remap_target(tgt, curr_len, pi, first_hoisted_map, loop_body_start, index_map) [
+fn tape_remap_target!(tgt, curr_len, pi, first_hoisted_map, loop_body_start, index_map) [
     if (tgt < (curr_len + 1)) [
         if (first_hoisted_map != 0) [
             fh = first_hoisted_map@[tgt];
@@ -54,10 +54,13 @@ fn tape_remap_branches!(out_tape, tape_len, index_map, orig_len, first_hoisted_m
         pop = pw0 & 255;
         if ((pop == 10) | (pop == 11)) [
             pw2 = out_tape@[p_off2];
-            new_then = tape_remap_target(pw2 & 4294967295, orig_len, pi, first_hoisted_map, loop_body_start, index_map);
+            new_then = tape_remap_target!(pw2 & 4294967295, orig_len, pi, first_hoisted_map, loop_body_start, index_map);
             new_else = 0;
             if (pop == 11) [
-                new_else = tape_remap_target((pw2 >> 32) & 4294967295, orig_len, pi, first_hoisted_map, loop_body_start, index_map);
+                new_else = pi + 1;
+                if (!(new_then < pi)) [
+                    new_else = tape_remap_target!((pw2 >> 32) & 4294967295, orig_len, pi, first_hoisted_map, loop_body_start, index_map);
+                ]
             ]
             out_tape@[p_off2] = new_then | (new_else << 32);
         ]

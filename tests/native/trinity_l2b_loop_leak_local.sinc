@@ -1,0 +1,16 @@
+// COMPILE_ERROR: 8
+// Test L2b: Variable declared inside a loop body must not leak out of scope
+fn zero_iter(k) [
+    if (k > 10) [
+        ret 4;
+    ]
+    ret 0;
+]
+
+fn main() [
+    n = zero_iter(1);
+    loop (i:8 = 0 .. n) [
+        x:8 = 3;
+    ]
+    ret x;
+]

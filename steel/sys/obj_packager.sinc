@@ -4,15 +4,15 @@
 // ==========================================
 
 fn pack_safe_to_obj!(safe_path, obj_path, sym_name_ptr, arena) [
-    // 1. Open .safe file and read the 32-byte header
+    // 1. Open .safe file and read the 64-byte header
     safe_fd = sys_open_read!(safe_path);
     if (safe_fd < 0) [
         sys_exit!(1); // Input file missing or inaccessible
     ]
 
-    header_buf = arena_alloc_words!(arena, 4);
-    header_bytes = sys_read!(safe_fd, header_buf, 32);
-    if (header_bytes != 32) [
+    header_buf = arena_alloc_words!(arena, 8);
+    header_bytes = sys_read!(safe_fd, header_buf, 64);
+    if (header_bytes != 64) [
         sys_close!(safe_fd);
         sys_exit!(2);
     ]
@@ -22,7 +22,7 @@ fn pack_safe_to_obj!(safe_path, obj_path, sym_name_ptr, arena) [
     version = format >> 32;
     code_len = header_buf@[1];
     main_offset = header_buf@[2];
-    if ((magic != 1396786245) | (version != 1) | (header_buf@[3] != 32) | (!(main_offset < code_len))) [
+    if ((magic != 1396786245) | (version != 2) | (header_buf@[3] != 64) | (!(main_offset < code_len))) [
         sys_close!(safe_fd);
         sys_exit!(2); // Invalid .safe header
     ]

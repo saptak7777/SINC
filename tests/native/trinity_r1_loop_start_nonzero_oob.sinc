@@ -1,0 +1,18 @@
+// COMPILE_ERROR: 17
+// Test R1: Non-zero-start loop whose end bound exceeds :N capacity is rejected
+extern fn mmap!();
+
+fn main!() [
+    raw_p = mmap!(0, 4096, 3, 34, -1, 0);
+    if (raw_p < 1) [
+        ret 1;
+    ]
+    raw [
+        arr:4@ = raw_p;
+    ]
+    sum = 0;
+    loop (i:4 = 1000000 .. 1000004) [
+        sum = sum + arr@[i];
+    ]
+    ret sum;
+]

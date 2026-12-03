@@ -1,10 +1,3 @@
-Commit: ec81f7b6d46c602d35f7642e2d22127e91ea0625
-Short: ec81f7b
-Message: feat(trg): TRG pipeline, container streaming, and host adapters for SINC, STAFF, and LIT
-
-- Implement pure binary TRG compiler pipeline (7 keywords, 7 passes)
-- Add genuine silicon SWAR container validation (Magic 'T', Script 1, Flags 0)
-- Upgrade STAFF and LIT to pure TRG container streaming and manifest parsing
-- Provide bin/sinc and bin/staff as Linux Host Compatibility Adapters
-- Track verified bootstrap binaries (bin/*.elf, bin/*.safe) with executable permissions (100755)
-- Pass all release gates (15/15 STAFF, 21/21 LIT, 6/6 TRG, 134/134 native, 24/24 GCC benchmarks)
+Commit: v0.0.2
+Short: v0.0.2
+Message: v0.0.2: multicore ready and edge hardened

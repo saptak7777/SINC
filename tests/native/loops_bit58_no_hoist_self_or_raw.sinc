@@ -1,0 +1,51 @@
+// EXPECT: 42
+// Test: Linear LOAD_IND never hoists past same-base linear store, raw store (bit 58 == 0), or write call (effect > 1)
+extern fn mmap!();
+
+fn write_bump!(d:8@) [
+    d@[0] = d@[0] + 1;
+    ret d@[0];
+]
+
+fn main!() [
+    pa = mmap!(0, 4096, 3, 34, -1, 0);
+    pb = mmap!(0, 4096, 3, 34, -1, 0);
+    pc = mmap!(0, 4096, 3, 34, -1, 0);
+    raw_w = mmap!(0, 4096, 3, 34, -1, 0);
+    if ((pa < 1) | (pb < 1) | (pc < 1) | (raw_w < 1)) [
+        ret 1;
+    ]
+    raw [
+        a:8@ = pa;
+        b:8@ = pb;
+    ]
+
+    // 1. Same-base linear store: sum1 = 0 + 1 + 2 + 3 = 6
+    a@[0] = 0;
+    sum1 = 0;
+    loop (i:8 = 0 .. 4) [
+        sum1 = sum1 + a@[0];
+        a@[0] = i + 1;
+    ]
+
+    // 2. Raw STORE_IND (bit 58 == 0) in loop
+    pc@[0] = 10;
+    raw [
+        d:8@ = pc;
+    ]
+    raw_w@[0] = 1;
+    sum2 = 0;
+    loop (j:8 = 0 .. 3) [
+        sum2 = sum2 + d@[0];
+        raw_w@[0] = j + 2;
+    ]
+
+    // 3. Write call (effect > 1): sum3 = 0 + 1 + 2 = 3
+    b@[0] = 0;
+    sum3 = 0;
+    loop (k:8 = 0 .. 3) [
+        sum3 = sum3 + b@[0];
+        _ = write_bump!(b);
+    ]
+    ret sum1 + sum2 + sum3 + 3;
+]

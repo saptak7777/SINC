@@ -22,4 +22,5 @@ fn main!(argc, argv_ptr) [
     arena = arena_init!(raw_mem, 160000000);
     res = pack_safe_to_obj!(safe_path, obj_path, sym_name, arena);
     sys_exit!(res);
+    ret 0;
 ]

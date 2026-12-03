@@ -1,0 +1,11 @@
+// COMPILE_ERROR: 14
+// Test E2b: .FIELD memory read inside pure fn is rejected
+const FIELD0 = 0;
+
+fn read_field(p) [
+    ret p.FIELD0;
+]
+
+fn main() [
+    ret 0;
+]

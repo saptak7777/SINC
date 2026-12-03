@@ -7,6 +7,7 @@ steel/
 ├── steel.sinc              # Standard library prelude index
 │
 ├── data/                   # Data structures & fat pointers
+│   ├── mtlc.sinc           # MTLC (More Threads Less Cores) ABI, L1D-staggered stack stride & lenses
 │   └── slice.sinc          # 2-word fat pointer string slice engine
 │
 ├── pure/                   # Pure TEXT: Math & Algorithms (Zero '!', Zero OS)
@@ -21,6 +22,9 @@ steel/
     ├── arena.sinc          # Zero-fragmentation linear bump allocator
     ├── stream.sinc         # Linear byte stream reader & writer
     ├── sys.sinc            # Low-level OS syscall wrappers
+    ├── thunk_emitter.sinc  # 23-slot (736-byte) reverse Linux syscall thunk table generator
+    ├── mtlc_core.sinc      # OS-neutral MTLC dispatch, PAUSE/wait & 2-tier L1D join core (SOLOS-ready)
+    ├── mtlc.sinc           # Linux MTLC topology discovery, bounded .safe W^X loader, 1:1 pinning & lifecycle
     ├── os_linux.sinc       # Modular Linux hardware & telemetry control
     ├── driver_linux.sinc   # SINC Linux CLI executable driver
     ├── elf_packager.sinc       # Bare-metal .safe to ELF64 executable packager engine
@@ -75,9 +79,16 @@ Deterministic 64-bit non-cryptographic hash grinder using wrapping multiplicatio
 Open-addressed, linear-probing Symbol Table with an 80% load-factor safety guard.
 
 ### 6. OS, Syscalls & Terminal Engine (`steel/sys/sys.sinc` & `steel/sys/os_linux.sinc`)
-Low-level Linux kernel wrappers for file operations, process termination (`sys_exit!`), memory mapping (`sys_mmap!`), kernel `ioctl` (`sys_ioctl!`), and ptrace single-stepping. Includes a standalone, zero-dependency **Terminal Engine** (`steel_tty_raw!`, `steel_tty_nonblocking!`, `steel_tty_cooked!`, `steel_tty_winsize!`) enabling instant single-keypress capture, sub-microsecond non-blocking keyboard polling, and terminal window dimension queries directly without external C runtime.
+Low-level Linux kernel wrappers for file operations, process termination (`sys_exit!`, `sys_exit_group!`), memory mapping (`sys_mmap!`), threading/synchronization (`sys_clone_thread!`, `sys_futex_wait!`, `sys_futex_wait_priv!`, `sys_futex_wake_priv!`), CPU affinity & monotonic timing (`sys_sched_setaffinity!`, `sys_sched_getaffinity!`, `sys_clock_gettime!`, `sys_clock_ns!`), kernel `ioctl` (`sys_ioctl!`), and ptrace single-stepping. Includes a standalone, zero-dependency **Terminal Engine** (`steel_tty_raw!`, `steel_tty_nonblocking!`, `steel_tty_cooked!`, `steel_tty_winsize!`) enabling instant single-keypress capture, sub-microsecond non-blocking keyboard polling, and terminal window dimension queries directly without external C runtime.
 
 ### 7. ELF Packaging & C Object Emission (`steel/sys/elf_packager.sinc` & `steel/sys/obj_packager.sinc`)
 Dual packaging subsystem transforming raw `.safe` machine code payloads into either:
-* **Standalone Executables (`packager_bin`)**: Zero-dependency Linux ELF binaries with embedded kernel syscall thunks.
+* **Standalone Executables (`packager_bin`)**: Zero-dependency Linux ELF binaries with an embedded 23-slot (736-byte) reverse kernel syscall thunk table (`emit_reverse_thunk_table!`).
 * **Relocatable Object Files (`packager_o`)**: Standard 64-bit ELF `ET_REL` (`.o`) files with `.text`, `.strtab`, and `.symtab` sections for direct static linking with C/C++ projects via GCC, Clang, or GNU ld.
+
+### 8. `MTLC` — More Threads Less Cores (`steel/data/mtlc.sinc`, `steel/sys/mtlc_core.sinc`, `steel/sys/mtlc.sinc`)
+*(Experimental Unsafe / Trusted-Worker SPMD Runtime)* — Deterministic `1:1` SMT-paired worker runtime enforcing strict physical-core sibling pairing from `/sys/devices/system/cpu/cpu*/topology/thread_siblings_list` (`core = tid >> 1`, `lane = tid & 1`, `sibling = tid ^ 1`), with direct Constant Lenses (`0` wrapper getters) and an isolated OS-neutral core for SOLOS reuse:
+* **Fail-Fast Paired Discovery & Mask Restore (`mtlc_discover_smt!`, `mtlc_create!`)**: Reads the caller's CPU mask once into `MTLC_SAVED_MASK`, rejects unpaired/asymmetric masks immediately (`MTLC_ERR_NOT_SMT`), temporarily pins the host as `Worker 0` (`1:1` zero-oversubscription), and restores `MTLC_SAVED_MASK` on `mtlc_destroy!`.
+* **Contiguous Slots + L1D-Staggered Stacks & Bounded `.safe` Loader (`mtlc_load_worker!`)**: Validates `.safe` magic, version, alignment, `0 < code_len <= 16 MiB`, and `main_off < code_len` before issuing `sys_mmap_dyn!` and a single `sys_read!`; maps `PROT_RX` with the 23-slot thunk header and allocates `256`-byte cache-isolated slots plus `(W - 1) × 33,792 B` (`32 KiB + 1 KiB` L1D set stagger) contiguous stacks.
+* **Colocated Dispatch & 2-Tier L1D Core-Leader Join (`mtlc_run!`, `mtlc_worker_wait!`, `mtlc_worker_done!`, `mtlc_fold_pairs`)**: Publishes `MTLC_ARG0` on `MTLC_EPOCH`'s `64`-byte cache line, spins `256` `PAUSE` cycles before `futex` wait, folds SMT pairs (`lane 1 -> lane 0`) inside shared core `48 KiB` L1D (`MTLC_SLOT_PAIR_SUM`), and tears down via `CLONE_CHILD_CLEARTID` (`FUTEX_WAIT`).
+* **Concurrency & Safety Contract (Unchecked Shared Memory)**: `mtlc_run!` shares `MTLC_ARG0` (`work_ctx`) without compile-time `Send`/`Sync`, slice partitioning, or cross-thread alias checks. Callers must manually partition writable slices per `tid` (or keep shared inputs read-only); `.safe` workers share one `CLONE_VM` address space (`W^X` trusted code, not sandboxed) and rely on x86-64 TSO publication order (`SLOT_RES`/`SLOT_PAIR_SUM` before `SLOT_DONE`).

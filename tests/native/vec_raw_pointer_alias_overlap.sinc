@@ -1,0 +1,21 @@
+// EXPECT: 42
+// Regression (A5): Overlapping raw pointers without :N@ must fall back to scalar semantics
+extern fn mmap!();
+
+fn copy_overlap!(p, q) [
+    loop (i:16 = 0 .. 16) [
+        q@[i] = p@[i] + 1;
+    ]
+    ret 0;
+]
+
+fn main!() [
+    buf = mmap!(0, 4096, 3, 34, -1, 0);
+    buf@[0] = 1;
+    copy_overlap!(buf, buf + 8);
+    if (buf@[16] != 17) [
+        ret buf@[16] & 255;
+    ]
+    ret 42;
+]
+

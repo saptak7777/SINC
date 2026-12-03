@@ -1,0 +1,42 @@
+// ==========================================
+// tests/mtlc/mtlc_worker.sinc
+// Canonical 5-Role Pure SMT Tile Worker (Zero boilerplate, zero syscalls)
+// ==========================================
+
+fn l2_digest!(tbl:16384@) [
+    s = 0;
+    loop (j:16384 = 0 .. 16384) [
+        s = s + tbl@[j];
+    ]
+    ret s;
+]
+
+fn main!(out:4096@, in0:4096@, in1:4096@, shared:16384@, scalar) [
+    if (scalar == 2) [
+        ret 1;
+    ]
+    if (scalar == 3) [
+        s = 0;
+        loop (d:512 = 0 .. 512) [
+            s = (s * 131 + d) ^ 9157;
+        ]
+        ret (s & 255) + 100;
+    ]
+    if (scalar == 1) [
+        l2_sum = l2_digest!(shared);
+        acc = 0;
+        loop (i:4096 = 0 .. 4096) [
+            v = (in0@[i] ^ l2_sum) + shared@[i];
+            out@[i] = v;
+            acc = acc + v;
+        ]
+        ret acc;
+    ]
+    acc = 0;
+    loop (i:4096 = 0 .. 4096) [
+        v = (in0@[i] * 3) + (in1@[i] ^ 165);
+        out@[i] = v;
+        acc = acc + v;
+    ]
+    ret acc;
+]

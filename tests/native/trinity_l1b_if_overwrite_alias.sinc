@@ -1,0 +1,26 @@
+// COMPILE_ERROR: 8
+// Test L1b: Overwriting a live linear handle inside a conditional branch is rejected
+extern fn mmap!();
+
+fn get_cond(x) [
+    if (x > 100) [
+        ret 1;
+    ]
+    ret 0;
+]
+
+fn main!() [
+    raw_p = mmap!(0, 4096, 3, 34, -1, 0);
+    if (raw_p < 1) [
+        ret 1;
+    ]
+    raw [
+        buf:8@ = raw_p;
+    ]
+    c = get_cond(1);
+    if (c != 0) [
+        buf = 3;
+    ]
+    p1 = buf~;
+    ret p1@[0];
+]

@@ -1,0 +1,6 @@
+// COMPILE_ERROR: 15
+// Test R2a: Null constant cannot initialize a :N@ handle
+fn main!() [
+    buf:8@ = 0;
+    ret buf@[0];
+]

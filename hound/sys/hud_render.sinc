@@ -13,8 +13,8 @@ fn hud_poke_char!(buf, off_ptr, ch) [
 ]
 
 fn hud_poke_hex2!(buf, off_ptr, val) [
-    hi = hex_nibble_to_ascii!(val >> 4);
-    lo = hex_nibble_to_ascii!(val);
+    hi = hex_nibble_to_ascii(val >> 4);
+    lo = hex_nibble_to_ascii(val);
     hud_poke_char!(buf, off_ptr, hi);
     hud_poke_char!(buf, off_ptr, lo);
     ret 0;
@@ -24,7 +24,7 @@ fn hud_poke_hex16!(buf, off_ptr, quad) [
     hud_poke_char!(buf, off_ptr, 48);  // '0'
     hud_poke_char!(buf, off_ptr, 120); // 'x'
     loop (i:8 = 0 .. 8) [
-        byte_val = word_extract_u8!(quad, 7 - i);
+        byte_val = word_extract_u8(quad, 7 - i);
         hud_poke_hex2!(buf, off_ptr, byte_val);
     ]
     ret 0;
@@ -108,8 +108,8 @@ fn hud_render_panel_b!(buf, off_ptr, reg_val) [
     hud_poke_char!(buf, off_ptr, 124); hud_poke_char!(buf, off_ptr, 32); // "| "
 
     loop (i:8 = 0 .. 8) [
-        b = word_extract_u8!(reg_val, i);
-        if (char_is_printable!(b) != 0) [
+        b = word_extract_u8(reg_val, i);
+        if (char_is_printable(b) != 0) [
             hud_poke_char!(buf, off_ptr, b);
         ] else [
             hud_poke_char!(buf, off_ptr, 46); // '.'

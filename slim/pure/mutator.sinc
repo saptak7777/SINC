@@ -10,9 +10,9 @@ fn slim_mutate_safe!(arena, in_path, out_path, target_mutant_idx) [
     if (in_fd < 0) [ ret -1; ]
 
     // Allocate 16MB for .safe file
-    hdr_buf = arena_alloc_words!(arena, 4);
-    h_bytes = sys_read!(in_fd, hdr_buf, 32);
-    if (h_bytes != 32) [
+    hdr_buf = arena_alloc_words!(arena, 8);
+    h_bytes = sys_read!(in_fd, hdr_buf, 64);
+    if (h_bytes != 64) [
         sys_close!(in_fd);
         ret -2;
     ]
@@ -88,11 +88,11 @@ fn slim_mutate_safe!(arena, in_path, out_path, target_mutant_idx) [
     out_fd = sys_open_write!(out_path);
     if (out_fd < 0) [ ret -4; ]
 
-    w_hdr = sys_write!(out_fd, hdr_buf, 32);
+    w_hdr = sys_write!(out_fd, hdr_buf, 64);
     w_code = sys_write!(out_fd, code_buf, code_len);
     sys_close!(out_fd);
 
-    if ((w_hdr != 32) | (w_code != code_len)) [ ret -5; ]
+    if ((w_hdr != 64) | (w_code != code_len)) [ ret -5; ]
     ret mutant_count;
 ]
 

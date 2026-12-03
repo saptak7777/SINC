@@ -1,0 +1,43 @@
+// EXPECT: 42
+// REQUIRE_INSN: zmm
+// Test: Vectorized reduction followed by vectorized read and vectorized store of scalar acc
+extern fn mmap!();
+
+fn run_reduce_store!(arr:16@, brr:16@, crr:16@) [
+    loop (init_i:16 = 0 .. 16) [
+        arr@[init_i] = init_i + 1;
+    ]
+
+    acc = 5;
+    loop (i:16 = 0 .. 16) [
+        acc = acc + arr@[i];
+    ]
+    loop (j:16 = 0 .. 16) [
+        brr@[j] = acc + j;
+    ]
+    loop (k:16 = 0 .. 16) [
+        crr@[k] = acc;
+    ]
+
+    if (acc != 141) [
+        ret 1;
+    ]
+    loop (chk:16 = 0 .. 16) [
+        if (brr@[chk] != (141 + chk)) [
+            ret 2;
+        ]
+        if (crr@[chk] != 141) [
+            ret 3;
+        ]
+    ]
+    ret 42;
+]
+
+fn main!() [
+    raw [
+        arr:16@ = mmap!(0, 4096, 3, 34, -1, 0);
+        brr:16@ = mmap!(0, 4096, 3, 34, -1, 0);
+        crr:16@ = mmap!(0, 4096, 3, 34, -1, 0);
+    ]
+    ret run_reduce_store!(arr, brr, crr);
+]

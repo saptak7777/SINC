@@ -1,0 +1,10 @@
+// COMPILE_ERROR: 5
+// Regression (B3): Function missing a guaranteed ret path must be rejected
+fn no_ret(x) [
+    y = x + 1;
+]
+
+fn main() [
+    ret no_ret(10);
+]
+

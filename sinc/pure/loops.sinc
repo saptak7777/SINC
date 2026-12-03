@@ -10,7 +10,7 @@ fn check_and_hoist_operand!(tape_ptr, header_idx, s_idx, def_count, r, hoist_tar
     ]
     loop (ci:1000 = header_idx .. s_idx) [
         cw0 = tape_ptr@[(ci * 4)];
-        if (((cw0 >> 56) == 2) & (((cw0 >> 16) & 65535) == r)) [
+        if ((((cw0 >> 56) & 2) != 0) & (((cw0 >> 16) & 65535) == r)) [
             hoist_target@[ci] = header_idx;
             def_count@[r] = 0;
             ret 1;
@@ -22,115 +22,112 @@ fn check_and_hoist_operand!(tape_ptr, header_idx, s_idx, def_count, r, hoist_tar
 fn ir_loops!(arena, func_desc, global_scratch_tape) [
     curr_len = func_desc@[1];
     tape_ptr = func_desc@[0];
-    max_reg = func_desc@[2];
+    max_reg = func_desc@[2] + (curr_len >> 2);
     call_table = func_desc@[6];
 
     stride_len_b = (curr_len + 1) * 8;
-    loop_heads = global_scratch_tape;
-    hoist_target = loop_heads + stride_len_b;
+    hoist_target = global_scratch_tape;
     loop_latches = hoist_target + stride_len_b;
     first_hoisted_map = loop_latches + stride_len_b;
     loop_body_start = first_hoisted_map + stride_len_b;
     def_count = loop_body_start + stride_len_b;
     vec_scratch = def_count + ((max_reg + 1) * 8);
 
-    loop_cnt = 0;
-    loop (ti:10000000 = 0 .. curr_len) [
-        tw0 = tape_ptr@[(ti * 4)];
-        if ((tw0 & 255) == 11) [
-            tgt = tape_ptr@[(ti * 4 + 2)] & 4294967295;
-            if (tgt < ti) [
-                loop_heads@[loop_cnt] = tgt | (ti << 32);
-                loop_cnt = loop_cnt + 1;
-            ]
-        ]
-    ]
-
-    if (loop_cnt == 0) [
-        ret 0;
-    ]
-
-    loop (i:10000000 = 0 .. (curr_len + 1)) [
-        loop_latches@[i] = 4294967295;
-        hoist_target@[i] = 4294967295;
-        first_hoisted_map@[i] = 4294967295;
-    ]
-
+    init_done = 0;
     changed_any = 0;
 
-    // 1. Process discovered loops and identify loop invariants
-    loop (l_i:1000000 = 0 .. loop_cnt) [
-        header_idx = loop_heads@[l_i] & 4294967295;
-        latch_idx = loop_heads@[l_i] >> 32;
-        loop_latches@[header_idx] = latch_idx;
-
-        loop (r:10000000 = 0 .. (max_reg + 1)) [
-            def_count@[r] = 0;
-        ]
-        loop (bi:10000000 = header_idx .. (latch_idx + 1)) [
-            b_w0 = tape_ptr@[(bi * 4)];
-            b_op = b_w0 & 255;
-            if ((b_op != 0) & (b_op != 7) & (b_op != 8) & (b_op != 10) & (b_op != 11)) [
-                b_dst = (b_w0 >> 16) & 65535;
-                def_count@[b_dst] = def_count@[b_dst] + 1;
-            ]
-        ]
-
-        seen_branch = 0;
-        body_end = latch_idx - 4;
-
-        // Topological invariant hoist sweep
-        loop (s_idx:10000000 = header_idx .. body_end) [
-            if (hoist_target@[s_idx] == 4294967295) [
-                s_off = s_idx * 4;
-                sw0 = tape_ptr@[s_off];
-                s_op = sw0 & 255;
-
-                if ((s_op == 10) | (s_op == 11)) [
-                    seen_branch = 1;
+    // 1. Single topological pass: discover back-edges inner-to-outer and identify invariants
+    loop (ti:10000000 = 0 .. curr_len) [
+        tw0 = tape_ptr@[(ti * 4)];
+        header_idx = tape_ptr@[(ti * 4 + 2)] & 4294967295;
+        if (((tw0 & 255) == 11) & (header_idx < ti)) [
+            if (init_done == 0) [
+                loop (i:10000000 = 0 .. (curr_len + 1)) [
+                    loop_latches@[i] = 4294967295;
+                    hoist_target@[i] = 4294967295;
+                    first_hoisted_map@[i] = 4294967295;
                 ]
+                init_done = 1;
+            ]
+            loop_latches@[header_idx] = ti;
 
-                if (seen_branch == 0) [
-                    s_dst = (sw0 >> 16) & 65535;
-                    if (def_count@[s_dst] == 1) [
-                        sw1 = tape_ptr@[(s_off + 1)];
-                        sw2 = tape_ptr@[(s_off + 2)];
-                        s_src1 = sw1 & 4294967295;
-                        s_src2 = (sw1 >> 32) & 4294967295;
-                        hoistable = 0;
+            loop (r:10000000 = 0 .. (max_reg + 1)) [
+                def_count@[r] = 0;
+                vec_scratch@[r] = 0;
+            ]
+            has_alias_write = 0;
+            loop (bi:10000000 = header_idx .. (ti + 1)) [
+                b_w0 = tape_ptr@[(bi * 4)];
+                b_op = b_w0 & 255;
+                if ((b_op != 0) & (b_op != 7) & (b_op != 8) & (b_op != 10) & (b_op != 11)) [
+                    b_dst = (b_w0 >> 16) & 65535;
+                    def_count@[b_dst] = def_count@[b_dst] + 1;
+                ]
+                if ((b_op == 11) & ((loop_latches@[bi] & 4294967295) == 4294967295) & ((loop_latches@[bi] >> 32) != 0)) [
+                    inner_acc = (loop_latches@[bi] >> 32) & 65535;
+                    def_count@[inner_acc] = def_count@[inner_acc] + 1;
+                ]
+                if ((b_op == 7) & (((b_w0 >> 58) & 1) != 0)) [
+                    vec_scratch@[(tape_ptr@[(bi * 4 + 1)] & 4294967295)] = 1;
+                ]
+                if (((b_op == 7) & (((b_w0 >> 58) & 1) == 0)) | ((b_op == 3) & (((b_w0 >> 48) & 255) > 1))) [
+                    has_alias_write = 1;
+                ]
+            ]
 
-                        if ((s_op == 1) & ((sw2 < -2147483648) | (sw2 > 2147483647))) [
-                            hoistable = 1;
-                        ]
-                        if ((sw0 & 65535) == 259) [ // Pure Call (1 << 8 | 3)
-                            w_idx = sw2 * 3;
-                            argc = call_table@[(w_idx + 1)] & 4294967295;
-                            args_ptr = call_table@[(w_idx + 2)];
-                            hoistable = 1;
-                            loop (ai:8 = 0 .. argc) [
-                                if (hoistable == 1) [
-                                    hoistable = check_and_hoist_operand!(tape_ptr, header_idx, s_idx, def_count, args_ptr@[ai], hoist_target);
+            // Topological invariant hoist sweep
+            loop (s_idx:10000000 = header_idx .. (ti - 4)) [
+                if (hoist_target@[s_idx] == 4294967295) [
+                    s_off = s_idx * 4;
+                    sw0 = tape_ptr@[s_off];
+                    s_op = sw0 & 255;
+
+                    if ((s_op == 10) | (s_op == 11)) [
+                        s_idx = ti;
+                    ] else [
+                        s_dst = (sw0 >> 16) & 65535;
+                        if (def_count@[s_dst] == 1) [
+                            sw1 = tape_ptr@[(s_off + 1)];
+                            sw2 = tape_ptr@[(s_off + 2)];
+                            s_src1 = sw1 & 4294967295;
+                            s_src2 = (sw1 >> 32) & 4294967295;
+                            hoistable = 0;
+
+                            if ((s_op == 1) & ((sw2 < -2147483648) | (sw2 > 2147483647))) [
+                                hoistable = 1;
+                            ]
+                            if ((s_op == 3) & (((sw0 >> 48) & 255) == 0)) [
+                                w_idx = sw2 * 3;
+                                argc = call_table@[(w_idx + 1)] & 4294967295;
+                                args_ptr = call_table@[(w_idx + 2)];
+                                hoistable = 1;
+                                loop (ai:8 = 0 .. argc) [
+                                    if (hoistable == 1) [
+                                        hoistable = check_and_hoist_operand!(tape_ptr, header_idx, s_idx, def_count, args_ptr@[ai], hoist_target);
+                                    ]
                                 ]
                             ]
-                        ]
-                        if ((s_op == 12) | (s_op == 4) | (s_op == 6) | (s_op == 9)) [
-                            hoistable = check_and_hoist_operand!(tape_ptr, header_idx, s_idx, def_count, s_src1, hoist_target);
-                            if ((hoistable == 1) & (s_op != 12) & (s_op != 9)) [
-                                hoistable = check_and_hoist_operand!(tape_ptr, header_idx, s_idx, def_count, s_src2, hoist_target);
+                            if ((s_op == 12) | (s_op == 4) | (s_op == 6) | ((s_op == 9) & (((sw0 >> 8) & 255) == 0)) | ((s_op == 2) & (((sw0 >> 56) & 5) == 5) & (has_alias_write == 0))) [
+                                if ((s_op != 2) | (vec_scratch@[s_src1] == 0)) [
+                                    hoistable = check_and_hoist_operand!(tape_ptr, header_idx, s_idx, def_count, s_src1, hoist_target);
+                                    if ((hoistable == 1) & (s_src2 != 4294967295)) [
+                                        hoistable = check_and_hoist_operand!(tape_ptr, header_idx, s_idx, def_count, s_src2, hoist_target);
+                                    ]
+                                ]
                             ]
-                        ]
 
-                        if (hoistable == 1) [
-                            hoist_target@[s_idx] = header_idx;
-                            changed_any = 1;
-                            def_count@[s_dst] = 0;
+                            if (hoistable == 1) [
+                                hoist_target@[s_idx] = header_idx;
+                                changed_any = 1;
+                                def_count@[s_dst] = 0;
+                            ]
                         ]
                     ]
                 ]
             ]
-        ]
 
-        changed_any = changed_any | ir_vectorizer!(func_desc, tape_ptr, header_idx, latch_idx, hoist_target, max_reg, vec_scratch);
+            changed_any = changed_any | ir_vectorizer!(func_desc, tape_ptr, header_idx, ti, hoist_target, max_reg, vec_scratch, loop_latches);
+        ]
     ]
 
     if (changed_any == 0) [
@@ -143,7 +140,9 @@ fn ir_loops!(arena, func_desc, global_scratch_tape) [
     out_idx = 0;
 
     loop (r_idx:10000000 = 0 .. curr_len) [
-        latch = loop_latches@[r_idx];
+        latch = loop_latches@[r_idx] & 4294967295;
+        v_red = loop_latches@[r_idx] >> 32;
+        v_z = (v_red >> 16) & 65535;
         if (latch != 4294967295) [
             first_hoisted_map@[r_idx] = out_idx;
 
@@ -154,13 +153,24 @@ fn ir_loops!(arena, func_desc, global_scratch_tape) [
                     out_idx = tape_copy_4!(out_tape, out_idx, tape_ptr, j);
                 ]
             ]
+            if (v_z != 0) [
+                out_idx = tape_set_4!(out_tape, out_idx, IR_OP_CONST | (v_z << 16) | (ROLE_VEC_8LANE << 32), -1, 0, -1);
+            ]
             loop_body_start@[r_idx] = out_idx;
+            v_iv = v_red & 65535;
+            if (v_iv != 0) [
+                out_idx = tape_set_4!(out_tape, out_idx, 9 | (v_iv << 16) | (ROLE_VEC_INDUCT << 32), ((tape_ptr@[(latch * 4 + 1)] >> 32) & 65535) | (-1 << 32), 0, 0);
+            ]
         ]
 
         // Emit un-hoisted instruction
         if (hoist_target@[r_idx] == 4294967295) [
             index_map@[r_idx] = out_idx;
             out_idx = tape_copy_4!(out_tape, out_idx, tape_ptr, r_idx);
+            if ((latch == 4294967295) & (v_red != 0)) [
+                v_acc = v_red & 65535;
+                out_idx = tape_set_4!(out_tape, out_idx, IR_OP_BIN | (v_acc << 16), v_acc | (v_z << 32), 0, 0);
+            ]
         ]
     ]
 

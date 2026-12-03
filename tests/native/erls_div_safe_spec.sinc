@@ -1,0 +1,29 @@
+// EXPECT: 21
+// REQUIRE_INSN: cmov
+// Test: erls speculates constant non-zero/non--1 BIN_DIV via cmov while skipping dynamic BIN_DIV to avoid #DE
+extern fn mmap!();
+
+fn main!() [
+    raw_p = mmap!(0, 4096, 3, 34, -1, 0);
+    if (raw_p < 1) [
+        ret 1;
+    ]
+    raw [
+        buf:8@ = raw_p;
+    ]
+    buf@[0] = 0;
+    buf@[1] = 0;
+    buf@[2] = 42;
+    c = buf@[0];
+    b = buf@[1];
+    a = buf@[2];
+    q = 0;
+    if (c != 0) [
+        q = a / b;
+    ]
+    r = 21;
+    if (c != 0) [
+        r = a / 2;
+    ]
+    ret q + r;
+]

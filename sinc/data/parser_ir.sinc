@@ -9,7 +9,11 @@ const EFFECT_WRITE     = 2;
 const EFFECT_BARRIER   = 3;
 const EFFECT_EXTERNAL  = 4;
 
-const FLAG_LINEAR_NO_ALIAS = 360287970189639680;
+const FLAG_SAFE_SPEC       = 72057594037927936;
+const FLAG_LINEAR_NO_ALIAS = 288230376151711744;
+const META_HANDLE          = 1152921504606846976;
+const META_LINEAR          = 2305843009213693952;
+const META_BOUNDED         = 4611686018427387904;
 
 const ROLE_VEC_8LANE   = 1;
 const ROLE_VEC_INDUCT  = 3;
@@ -28,23 +32,57 @@ const IR_OP_BR        = 844424930131978;    // 10 | (EFFECT_BARRIER << 48)
 const IR_OP_COND_BR   = 844424930131979;    // 11 | (EFFECT_BARRIER << 48)
 const IR_OP_NEG       = 12;
 
-fn ir_emit_raw!(tape_ptr, inst_count, op_meta, aux, dst, src1, src2, imm, range) [
-    idx0 = inst_count * 4;
-    tape_ptr@[idx0] = op_meta | (aux << 8) | (dst << 16);
-    tape_ptr@[(idx0 + 1)] = src1 | (src2 << 32);
+fn fresh_val!(counter) [
+    c = counter@[0];
+    counter@[0] = c + 1;
+    ret c;
+]
+
+fn ir_emit_raw!(ctx, op_meta, aux, dst, src1, src2, imm, range) [
+    idx      = ctx@[19];
+    ctx@[19] = idx + 1;
+    if (dst < 0) [
+        dst = fresh_val!(ctx@[9]);
+    ]
+    tape_ptr = ctx@[8];
+    idx0     = idx * 4;
+    op       = op_meta & 255;
+    tape_ptr@[idx0]       = op_meta | (aux << 8) | (dst << 16);
+    tape_ptr@[(idx0 + 1)] = (src1 & 4294967295) | (src2 << 32);
     tape_ptr@[(idx0 + 2)] = imm;
     tape_ptr@[(idx0 + 3)] = range;
-    ret inst_count + 1;
+    if ((op == 10) | (op == 11)) [
+        ctx@[7] = ctx@[7] | 1;
+    ]
+    if (op == 3) [
+        ctx@[7] = ctx@[7] | 2;
+    ]
+    if ((op == 2) | (op == 3) | (op == 7)) [
+        op_eff = (op_meta >> 48) & 255;
+        if (op_eff > ((ctx@[7] >> 2) & 255)) [
+            ctx@[7] = (ctx@[7] & 523267) | (op_eff << 2);
+        ]
+        if ((op == 2) | (op == 7)) [
+            orig = ctx@[17]@[src1] & 255;
+            if ((orig == 0) | (((op_meta >> 58) & 1) == 0)) [
+                ctx@[7] = ctx@[7] | 1024;
+            ]
+            if (op == 7) [
+                ctx@[7] = ctx@[7] | (orig << 11);
+            ]
+        ]
+    ]
+    if ((dst < 65535) & (op != 7) & (op != 9)) [
+        ctx@[17]@[dst] = range * (op != 2);
+    ]
+    if (dst == 65535) [
+        ret idx;
+    ]
+    ret dst;
 ]
 
 fn ir_patch_cond_br!(tape_ptr, branch_inst_idx, then_tgt_idx, else_tgt_idx) [
     idx2 = (branch_inst_idx * 4) + 2;
     tape_ptr@[idx2] = then_tgt_idx | (else_tgt_idx << 32);
-    ret 0;
-]
-
-fn ir_patch_br!(tape_ptr, branch_inst_idx, tgt_idx) [
-    idx2 = (branch_inst_idx * 4) + 2;
-    tape_ptr@[idx2] = tgt_idx;
     ret 0;
 ]

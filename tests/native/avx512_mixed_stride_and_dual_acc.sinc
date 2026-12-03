@@ -1,0 +1,70 @@
+// EXPECT: 42
+// REQUIRE_INSN: zmm
+// Test: Closed-form mixed step-1, step-3, step-5 vectorized IVs + stateful counter & s2-acc scalar fallback
+extern fn mmap!();
+
+fn test_mixed_strides!(a:16@, b:16@) [
+    loop (k:16 = 0 .. 16) [
+        a@[k] = k + 1;
+    ]
+    acc1 = 0;
+    acc2 = 10;
+    loop (i:16 = 0 .. 16) [
+        acc1 = acc1 + a@[i];
+        acc2 = acc2 + 3;
+    ]
+    if ((a@[1] != 2) | (acc1 != 136) | (acc2 != 58)) [
+        ret 1;
+    ]
+
+    p1 = 100;
+    acc_z = 0;
+    loop (m:16 = 0 .. 16) [
+        b@[m] = (p1 + (m * 4));
+        acc_z = acc_z + a@[m];
+    ]
+    if ((b@[0] != 100) | (b@[1] != 104) | (b@[15] != 160) | (acc_z != 136)) [
+        ret 2;
+    ]
+
+    p2 = 10;
+    acc_w = 0;
+    loop (n:16 = 0 .. 16) [
+        b@[n] = b@[n] + (p2 + (n * 5));
+        acc_w = acc_w + a@[n];
+    ]
+    if ((b@[0] != 110) | (b@[1] != 119) | (b@[15] != 245) | (acc_w != 136)) [
+        ret 3;
+    ]
+    ret 0;
+]
+
+fn test_s2_escape!(c:16@) [
+    acc = 0;
+    loop (j:16 = 0 .. 16) [
+        y = 10 + acc;
+        c@[j] = y;
+        acc = acc + 1;
+    ]
+    if ((c@[0] != 10) | (c@[1] != 11) | (c@[15] != 25) | (acc != 16)) [
+        ret 4;
+    ]
+    ret 0;
+]
+
+fn main!() [
+    raw [
+        a:16@ = mmap!(0, 4096, 3, 34, -1, 0);
+        b:16@ = mmap!(0, 4096, 3, 34, -1, 0);
+        c:16@ = mmap!(0, 4096, 3, 34, -1, 0);
+    ]
+    rc1 = test_mixed_strides!(a, b);
+    if (rc1 != 0) [
+        ret rc1;
+    ]
+    rc2 = test_s2_escape!(c);
+    if (rc2 != 0) [
+        ret rc2;
+    ]
+    ret 42;
+]

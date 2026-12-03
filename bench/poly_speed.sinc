@@ -4,10 +4,8 @@ fn poly(x) [
 
 fn bench_run() [
     sum = 0;
-    x = 1;
     loop (idx:100000000 = 0 .. 100000000) [
-        sum = sum + poly(x);
-        x = x + 1;
+        sum = sum + poly(idx + 1);
     ]
     ret sum;
 ]

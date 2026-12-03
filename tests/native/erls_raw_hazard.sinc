@@ -1,0 +1,36 @@
+// EXPECT: 56
+// Regression (A1): ERLS multi-SELECT block must execute chronologically without stale pre-if reads
+fn f(c, a, x) [
+    y = 0;
+    if (c != 0) [
+        x = a;
+        y = x + 1;
+    ]
+    ret (x * 10 + y) & 255;
+]
+
+fn f_redef(c, a) [
+    y = 0;
+    if (c != 0) [
+        x = a;
+        a = 99;
+        y = x + 1;
+    ]
+    ret (a + y) & 255;
+]
+
+fn main() [
+    c = 0;
+    a = 0;
+    x = 0;
+    loop (i:2 = 0 .. 1) [
+        c = 1;
+        a = 5;
+        x = 100;
+    ]
+    if (f_redef(c, a) != 105) [
+        ret 1;
+    ]
+    ret f(c, a, x);
+]
+

@@ -1,6 +1,8 @@
 # Editor & tooling directories
 .vscode/
 .kilo/
+__pycache__/
+*.pyc
 
 # Build artifacts & compiled binaries
 *.o
@@ -35,6 +37,7 @@ test.sinc
 
 # Internal/research & scratch notes
 docs/*
+context/
 scratch/
 
 # Verification Suite Artifacts (Committed Golden Baseline)

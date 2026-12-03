@@ -8,9 +8,9 @@ const ARENA_START = 0; // Start address of allocatable space
 const ARENA_NEXT  = 1; // Current pointer to next free allocation
 const ARENA_LIMIT = 2; // End limit of the memory page
 
-fn arena_init!(mem~, size) [
-    // Consume the linear page pointer and initialize metadata
-    arena = mem~;
+fn arena_init!(mem, size) [
+    // Initialize arena metadata in-place
+    arena = mem;
     arena.ARENA_START = arena + 24;
     arena.ARENA_NEXT  = arena + 24;
     arena.ARENA_LIMIT = arena + size;
@@ -43,7 +43,7 @@ fn arena_reset!(arena) [
     ret 0;
 ]
 
-fn arena_avail(arena) [
+fn arena_avail!(arena) [
     // Returns remaining free memory in bytes (pure calculation)
     ret arena.ARENA_LIMIT - arena.ARENA_NEXT;
 ]

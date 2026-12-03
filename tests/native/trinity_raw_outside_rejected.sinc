@@ -1,0 +1,12 @@
+// COMPILE_ERROR: 15
+// Test: unpromoted raw mmap pointer cannot initialize :8@ handle outside raw [ ... ]
+extern fn mmap!();
+
+fn main!() [
+    p = mmap!(0, 4096, 3, 34, -1, 0);
+    if (p < 1) [
+        ret 1;
+    ]
+    buf:8@ = p;
+    ret buf@[0];
+]

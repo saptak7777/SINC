@@ -1,8 +1,16 @@
 // COMPILE_ERROR: 8
 // Test: Moving a linear resource transfers linearity and marks original variable consumed
+extern fn mmap!();
+
 fn main!() [
-    packet:8 = 10;
-    p = packet;
-    again = packet;
-    ret p + again;
+    raw_p = mmap!(0, 4096, 3, 34, -1, 0);
+    if (raw_p < 1) [
+        ret 1;
+    ]
+    raw [
+        packet:8@ = raw_p;
+    ]
+    p = packet~;
+    again = packet~;
+    ret p@[0] + again@[0];
 ]

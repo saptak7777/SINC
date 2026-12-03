@@ -1,0 +1,23 @@
+// EXPECT: 10
+// Test: post-branch scalar reassigned inside skipped if arm keeps runtime loop trip count (10, not 0)
+extern fn mmap!();
+
+fn main!() [
+    raw_p = mmap!(0, 4096, 3, 34, -1, 0);
+    if (raw_p < 1) [
+        ret 1;
+    ]
+    raw [
+        buf:8@ = raw_p;
+    ]
+    buf@[0] = 0;
+    k = 10;
+    if (buf@[0] != 0) [
+        k = 0;
+    ]
+    cnt = 0;
+    loop (i:100 = 0 .. k) [
+        cnt = cnt + 1;
+    ]
+    ret cnt;
+]

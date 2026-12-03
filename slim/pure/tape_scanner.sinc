@@ -34,7 +34,7 @@ fn slim_is_ident_start(ch) [
     ret 0;
 ]
 
-fn slim_names_match(ptr_a, len_a, ptr_b, len_b) [
+fn slim_names_match!(ptr_a, len_a, ptr_b, len_b) [
     if (len_a != len_b) [
         ret 0;
     ]
@@ -48,7 +48,7 @@ fn slim_names_match(ptr_a, len_a, ptr_b, len_b) [
     ret 1;
 ]
 
-fn slim_common_prefix_len(ptr_a, len_a, ptr_b, len_b) [
+fn slim_common_prefix_len!(ptr_a, len_a, ptr_b, len_b) [
     min_len = len_a;
     if (len_b < min_len) [
         min_len = len_b;
@@ -64,7 +64,7 @@ fn slim_common_prefix_len(ptr_a, len_a, ptr_b, len_b) [
     ret p_len;
 ]
 
-fn slim_slice_role(ptr, len) [
+fn slim_slice_role!(ptr, len) [
     if (len > 3) [
         idx0 = len - 4;
         idx1 = len - 3;
@@ -145,9 +145,9 @@ fn slim_slice_role(ptr, len) [
     ret 0;
 ]
 
-fn slim_is_slice_pair(ptr_a, len_a, ptr_b, len_b) [
-    role_a = slim_slice_role(ptr_a, len_a);
-    role_b = slim_slice_role(ptr_b, len_b);
+fn slim_is_slice_pair!(ptr_a, len_a, ptr_b, len_b) [
+    role_a = slim_slice_role!(ptr_a, len_a);
+    role_b = slim_slice_role!(ptr_b, len_b);
     if ((role_a == 1) & (role_b == 2)) [
         ret 1;
     ]
@@ -157,7 +157,7 @@ fn slim_is_slice_pair(ptr_a, len_a, ptr_b, len_b) [
     ret 0;
 ]
 
-fn slim_is_entrypoint(name_ptr, name_len) [
+fn slim_is_entrypoint!(name_ptr, name_len) [
     if (name_len == 4) [
         if ((name_ptr@[0 * 1] == 109) & (name_ptr@[1 * 1] == 97) & (name_ptr@[2 * 1] == 105) & (name_ptr@[3 * 1] == 110)) [
             ret 1;
@@ -186,7 +186,7 @@ fn slim_is_entrypoint(name_ptr, name_len) [
     ret 0;
 ]
 
-fn slim_is_extern(extern_table, extern_count, name_ptr, name_len) [
+fn slim_is_extern!(extern_table, extern_count, name_ptr, name_len) [
     if (extern_count == 0) [
         ret 0;
     ]
@@ -194,7 +194,7 @@ fn slim_is_extern(extern_table, extern_count, name_ptr, name_len) [
         eoff = ei * EXT_REC_WORDS;
         e_ptr = extern_table@[(eoff + EXT_REC_PTR)];
         e_len = extern_table@[(eoff + EXT_REC_LEN)];
-        if (slim_names_match(e_ptr, e_len, name_ptr, name_len) == 1) [
+        if (slim_names_match!(e_ptr, e_len, name_ptr, name_len) == 1) [
             ret 1;
         ]
     ]
@@ -356,7 +356,7 @@ fn slim_scan_tape!(arena, src_tape, tape_len, diag_buf, sym_reg) [
                                     func_table@[(rec_off + FUNC_REC_LINE)]  = curr_line;
                                     func_table@[(rec_off + FUNC_REC_START)] = fn_body_start;
                                     func_table@[(rec_off + FUNC_REC_END)]   = fn_body_end;
-                                    is_entry = slim_is_entrypoint(fn_name_ptr, fn_name_len);
+                                    is_entry = slim_is_entrypoint!(fn_name_ptr, fn_name_len);
                                     func_table@[(rec_off + FUNC_REC_CALLED)] = is_entry;
                                     func_count = func_count + 1;
                                 ]
@@ -391,7 +391,7 @@ fn slim_resolve_reachability!(src_tape, sym_reg) [
         eoff = ei * FUNC_REC_WORDS;
         fn_ptr = func_table@[(eoff + FUNC_REC_PTR)];
         fn_len = func_table@[(eoff + FUNC_REC_LEN)];
-        is_ent = slim_is_entrypoint(fn_ptr, fn_len);
+        is_ent = slim_is_entrypoint!(fn_ptr, fn_len);
         if (is_ent == 1) [
             has_entry = 1;
         ]
@@ -406,7 +406,7 @@ fn slim_resolve_reachability!(src_tape, sym_reg) [
         roff = ri * FUNC_REC_WORDS;
         fn_ptr = func_table@[(roff + FUNC_REC_PTR)];
         fn_len = func_table@[(roff + FUNC_REC_LEN)];
-        is_ent = slim_is_entrypoint(fn_ptr, fn_len);
+        is_ent = slim_is_entrypoint!(fn_ptr, fn_len);
         func_table@[(roff + FUNC_REC_CALLED)] = is_ent;
     ]
 
@@ -478,7 +478,7 @@ fn slim_resolve_reachability!(src_tape, sym_reg) [
                                             toff = ti * FUNC_REC_WORDS;
                                             t_ptr = func_table@[(toff + FUNC_REC_PTR)];
                                             t_len = func_table@[(toff + FUNC_REC_LEN)];
-                                            if (slim_names_match(t_ptr, t_len, id_ptr, id_len) == 1) [
+                                            if (slim_names_match!(t_ptr, t_len, id_ptr, id_len) == 1) [
                                                 if (func_table@[(toff + FUNC_REC_CALLED)] == 0) [
                                                     func_table@[(toff + FUNC_REC_CALLED)] = 1;
                                                     changed = 1;

@@ -18,4 +18,5 @@ fn main!(argc, argv_ptr) [
     arena = arena_init!(raw_mem, 160000000);
     res = pack_safe_to_elf!(safe_path, elf_path, arena);
     sys_exit!(res);
+    ret 0;
 ]

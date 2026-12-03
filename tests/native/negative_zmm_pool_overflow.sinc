@@ -1,0 +1,44 @@
+// COMPILE_ERROR: 95
+// Test: Fail-fast at compile time (Exit 95) when > 28 live ZMM temps overflow ZMM2..29
+extern fn mmap!();
+
+fn main!() [
+    arr = mmap!(0, 4096, 3, 34, -1, 0);
+    acc = 0;
+    loop (i:16 = 0 .. 16) [
+        t1 = arr@[i] + 1;
+        t2 = arr@[i] + 2;
+        t3 = arr@[i] + 3;
+        t4 = arr@[i] + 4;
+        t5 = arr@[i] + 5;
+        t6 = arr@[i] + 6;
+        t7 = arr@[i] + 7;
+        t8 = arr@[i] + 8;
+        t9 = arr@[i] + 9;
+        t10 = arr@[i] + 10;
+        t11 = arr@[i] + 11;
+        t12 = arr@[i] + 12;
+        t13 = arr@[i] + 13;
+        t14 = arr@[i] + 14;
+        t15 = arr@[i] + 15;
+        t16 = arr@[i] + 16;
+        t17 = arr@[i] + 17;
+        t18 = arr@[i] + 18;
+        t19 = arr@[i] + 19;
+        t20 = arr@[i] + 20;
+        t21 = arr@[i] + 21;
+        t22 = arr@[i] + 22;
+        t23 = arr@[i] + 23;
+        t24 = arr@[i] + 24;
+        t25 = arr@[i] + 25;
+        t26 = arr@[i] + 26;
+        t27 = arr@[i] + 27;
+        t28 = arr@[i] + 28;
+        t29 = arr@[i] + 29;
+        t30 = arr@[i] + 30;
+        t31 = arr@[i] + 31;
+        t32 = arr@[i] + 32;
+        acc = acc + (t1 + t2 + t3 + t4 + t5 + t6 + t7 + t8 + t9 + t10 + t11 + t12 + t13 + t14 + t15 + t16 + t17 + t18 + t19 + t20 + t21 + t22 + t23 + t24 + t25 + t26 + t27 + t28 + t29 + t30 + t31 + t32);
+    ]
+    ret acc;
+]

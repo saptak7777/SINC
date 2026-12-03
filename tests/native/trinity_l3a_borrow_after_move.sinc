@@ -1,0 +1,16 @@
+// COMPILE_ERROR: 8
+// Test L3a: Assigning a handle without move (~) cannot create an alias
+extern fn mmap!();
+
+fn main!() [
+    raw_p = mmap!(0, 4096, 3, 34, -1, 0);
+    if (raw_p < 1) [
+        ret 1;
+    ]
+    raw [
+        a:8@ = raw_p;
+    ]
+    b = a;
+    c = a~;
+    ret c@[0];
+]

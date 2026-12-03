@@ -4,8 +4,8 @@
 // ==========================================
 
 const SAFE_MAGIC           = 1396786245; // 0x53414645 ("SAFE")
-const SAFE_VERSION         = 1;
-const SAFE_ALIGNMENT       = 32;
+const SAFE_VERSION         = 2;
+const SAFE_ALIGNMENT       = 64;
 
 const SAFE_HDR_MAGIC_VER   = 0;
 const SAFE_HDR_CODE_LEN    = 1;

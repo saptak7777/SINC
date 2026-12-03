@@ -3,15 +3,14 @@
 // Test: AVX-512 vector immediate left and right shifts on 64-bit quadwords
 extern fn mmap!();
 
-fn test_shifts!(arr) [
+fn test_shifts!(arr:64@) [
     loop (i:64 = 0 .. 64) [
         arr@[i] = (arr@[i] << 3) >> 1;
     ]
     ret 0;
 ]
 
-fn main!() [
-    arr = mmap!(0, 4096, 3, 34, -1, 0);
+fn run_shifts!(arr:64@) [
     loop (i:64 = 0 .. 64) [
         arr@[i] = i + 1;
     ]
@@ -24,5 +23,12 @@ fn main!() [
         ]
     ]
     ret 42;
+]
+
+fn main!() [
+    raw [
+        arr:64@ = mmap!(0, 4096, 3, 34, -1, 0);
+    ]
+    ret run_shifts!(arr);
 ]
 

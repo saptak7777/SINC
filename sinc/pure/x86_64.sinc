@@ -18,6 +18,13 @@ fn emit_u32!(buffer, cursor_ptr, val32) [
     ret 0;
 ]
 
+fn emit_bytes!(buffer, cursor_ptr, packed, n) [
+    loop (i:8 = 0 .. n) [
+        emit_u8!(buffer, cursor_ptr, packed >> (i * 8));
+    ]
+    ret 0;
+]
+
 fn emit_rex_w!(buffer, cursor_ptr, reg, rm) [
     rex_r = 4 * (reg > 7);
     rex_b = 1 * (rm > 7);
@@ -128,40 +135,16 @@ fn emit_evex512!(buffer, cursor_ptr, dst, src1, src2, map_sel, w_bit, pp, opcode
 ]
 
 fn emit_evex_hsum_zmm0!(buffer, cursor_ptr) [
-    // vextracti64x4 ymm1, zmm0, 1
-    emit_u8!(buffer, cursor_ptr, 98);
-    emit_u8!(buffer, cursor_ptr, 243);
-    emit_u8!(buffer, cursor_ptr, 253);
-    emit_u8!(buffer, cursor_ptr, 72);
-    emit_u8!(buffer, cursor_ptr, 59);
-    emit_u8!(buffer, cursor_ptr, 193);
-    emit_u8!(buffer, cursor_ptr, 1);
-    // vpaddq ymm0, ymm0, ymm1
-    emit_u32!(buffer, cursor_ptr, 3251961285);
-    // vextracti128 xmm1, ymm0, 1
-    emit_u32!(buffer, cursor_ptr, 964551620);
-    emit_u8!(buffer, cursor_ptr, 193);
-    emit_u8!(buffer, cursor_ptr, 1);
-    // vpaddq xmm0, xmm0, xmm1
-    emit_u32!(buffer, cursor_ptr, 3251960261);
-    // vpextrq r10, xmm0, 1  (use dedicated scratch %r10, never %rcx which is allocatable GPR 1)
-    emit_u8!(buffer, cursor_ptr, 196);
-    emit_u8!(buffer, cursor_ptr, 195);
-    emit_u8!(buffer, cursor_ptr, 249);
-    emit_u8!(buffer, cursor_ptr, 22);
-    emit_u8!(buffer, cursor_ptr, 194);
-    emit_u8!(buffer, cursor_ptr, 1);
-    // vmovq rax, xmm0
-    emit_u8!(buffer, cursor_ptr, 196);
-    emit_u8!(buffer, cursor_ptr, 225);
-    emit_u8!(buffer, cursor_ptr, 249);
-    emit_u8!(buffer, cursor_ptr, 126);
-    emit_u8!(buffer, cursor_ptr, 192);
-    // add rax, r10
-    emit_u8!(buffer, cursor_ptr, 73);
-    emit_u8!(buffer, cursor_ptr, 3);
-    emit_u8!(buffer, cursor_ptr, 194);
-    ret 0;
+    // vextracti64x4 ymm1, zmm0, 1; vpaddq ymm0, ymm0, ymm1
+    emit_bytes!(buffer, cursor_ptr, 493935348544354, 7);
+    emit_bytes!(buffer, cursor_ptr, 3251961285, 4);
+    // vextracti128 xmm1, ymm0, 1; vpaddq xmm0, xmm0, xmm1
+    emit_bytes!(buffer, cursor_ptr, 1929404867524, 6);
+    emit_bytes!(buffer, cursor_ptr, 3251960261, 4);
+    // vpextrq r10, xmm0, 1 (dedicated scratch %r10); vmovq rax, xmm0; add rax, r10
+    emit_bytes!(buffer, cursor_ptr, 1933120750532, 6);
+    emit_bytes!(buffer, cursor_ptr, 826764026308, 5);
+    ret emit_bytes!(buffer, cursor_ptr, 12714825, 3);
 ]
 
 fn ra_emit_vec_to_gpr!(buffer, cursor_ptr, gpr_dst, vec_src) [
@@ -177,48 +160,23 @@ fn ra_emit_vec_to_gpr!(buffer, cursor_ptr, gpr_dst, vec_src) [
     ret 0;
 ]
 
-fn emit_evex_init_ramp30!(buffer, cursor_ptr, step) [
+fn emit_evex_init_ramp30!(buffer, cursor_ptr) [
     loop (i:8 = 0 .. 8) [
         val = 7 - i;
         emit_u8!(buffer, cursor_ptr, 106);
         emit_u8!(buffer, cursor_ptr, val);
     ]
-    // vmovdqu64 (%rsp), %zmm30
-    emit_u8!(buffer, cursor_ptr, 98);
-    emit_u8!(buffer, cursor_ptr, 97);
-    emit_u8!(buffer, cursor_ptr, 254);
-    emit_u8!(buffer, cursor_ptr, 72);
-    emit_u8!(buffer, cursor_ptr, 111);
-    emit_u8!(buffer, cursor_ptr, 52);
-    emit_u8!(buffer, cursor_ptr, 36);
-    emit_u8!(buffer, cursor_ptr, 72);
-    emit_u8!(buffer, cursor_ptr, 131);
-    emit_u8!(buffer, cursor_ptr, 196);
-    emit_u8!(buffer, cursor_ptr, 64);
-    if (step > 1) [
-        emit_u8!(buffer, cursor_ptr, 65);
-        emit_u8!(buffer, cursor_ptr, 186);
-        emit_u32!(buffer, cursor_ptr, step);
-        emit_evex512!(buffer, cursor_ptr, 47, 10, 0, 2, 1, 1, 124);
-        emit_evex512!(buffer, cursor_ptr, 46, 47, 46, 2, 1, 1, 64);
-    ]
-    ret 0;
+    // vmovdqu64 (%rsp), %zmm30; add $64, %rsp
+    emit_bytes!(buffer, cursor_ptr, 10190751732228450, 7);
+    ret emit_bytes!(buffer, cursor_ptr, 1086620488, 4);
 ]
 
 fn emit_prologue!(buffer, cursor_ptr, num_spills) [
-    // 1. push rbp (0x55)
-    emit_u8!(buffer, cursor_ptr, 85);
-    
-    // 2. mov rbp, rsp (0x48, 0x89, 0xE5)
-    emit_u8!(buffer, cursor_ptr, 72);
-    emit_u8!(buffer, cursor_ptr, 137);
-    emit_u8!(buffer, cursor_ptr, 229);
-    
+    // push rbp; mov rbp, rsp
+    emit_bytes!(buffer, cursor_ptr, 3850979413, 4);
     stack_size = ((num_spills + 1) >> 1) << 4;
     if (stack_size > 0) [
-        emit_u8!(buffer, cursor_ptr, 72);
-        emit_u8!(buffer, cursor_ptr, 129);
-        emit_u8!(buffer, cursor_ptr, 236);
+        emit_bytes!(buffer, cursor_ptr, 15499592, 3);
         emit_u32!(buffer, cursor_ptr, stack_size);
     ]
     ret 0;
@@ -237,45 +195,50 @@ fn ra_emit_mem_operand!(buffer, cursor_ptr, reg, slot) [
     ret 0;
 ]
 
+fn ra_emit_move!(buffer, cursor_ptr, dst_loc, src_loc, iv_role) [
+    s_phys = src_loc;
+    if (src_loc > 63) [
+        s_phys = 10;
+        if (dst_loc < 16) [
+            s_phys = dst_loc;
+        ]
+        emit_rex_w!(buffer, cursor_ptr, s_phys, 0);
+        emit_u8!(buffer, cursor_ptr, 139);
+        ra_emit_mem_operand!(buffer, cursor_ptr, s_phys, src_loc - 64);
+        if (dst_loc < 16) [
+            ret 0;
+        ]
+    ]
+    if (dst_loc > 63) [
+        emit_rex_w!(buffer, cursor_ptr, s_phys, 0);
+        emit_u8!(buffer, cursor_ptr, 137);
+        ret ra_emit_mem_operand!(buffer, cursor_ptr, s_phys, dst_loc - 64);
+    ]
+    if ((dst_loc > 15) & (dst_loc < 48)) [
+        if ((s_phys > 15) & (s_phys < 48)) [
+            ret emit_evex512!(buffer, cursor_ptr, dst_loc, s_phys, 0, 1, 1, 1, 111);
+        ]
+        emit_evex512!(buffer, cursor_ptr, dst_loc, s_phys, 0, 2, 1, 1, 124);
+        if ((iv_role & 3) == 3) [
+            emit_evex512!(buffer, cursor_ptr, dst_loc, 46, dst_loc, 1, 1, 1, 212);
+        ]
+        ret 0;
+    ]
+    if ((s_phys > 15) & (s_phys < 48)) [
+        ret ra_emit_vec_to_gpr!(buffer, cursor_ptr, dst_loc, s_phys);
+    ]
+    emit_rex_w!(buffer, cursor_ptr, dst_loc, s_phys);
+    emit_u8!(buffer, cursor_ptr, 139);
+    ret emit_modrm_reg!(buffer, cursor_ptr, dst_loc, s_phys);
+]
+
 // ra_load_into_phys!
-fn ra_load_into_phys!(buffer, cursor_ptr, v, phys_dst, loc_map, iv) [
+fn ra_load_into_phys!(buffer, cursor_ptr, v, phys_dst, loc_map) [
     loc = loc_map@[v];
     if ((loc == 65535) | (phys_dst == loc)) [
         ret 0;
     ]
-    src_phys = loc;
-    if (loc > 63) [
-        slot = loc - 64;
-        src_phys = 10;
-        if (phys_dst < 16) [
-            src_phys = phys_dst;
-        ]
-        emit_rex_w!(buffer, cursor_ptr, src_phys, 0);
-        emit_u8!(buffer, cursor_ptr, 139);
-        ra_emit_mem_operand!(buffer, cursor_ptr, src_phys, slot);
-        if (phys_dst < 16) [
-            ret 0;
-        ]
-    ]
-    if ((phys_dst > 15) & (phys_dst < 48)) [
-        if ((src_phys > 15) & (src_phys < 48)) [
-            emit_evex512!(buffer, cursor_ptr, phys_dst, src_phys, 0, 1, 1, 1, 111);
-            ret 0;
-        ]
-        emit_evex512!(buffer, cursor_ptr, phys_dst, src_phys, 0, 2, 1, 1, 124);
-        if (iv@[v] == 3) [
-            emit_evex512!(buffer, cursor_ptr, phys_dst, 46, phys_dst, 1, 1, 1, 212);
-        ]
-        ret 0;
-    ]
-    if ((src_phys > 15) & (src_phys < 48)) [
-        ra_emit_vec_to_gpr!(buffer, cursor_ptr, phys_dst, src_phys);
-        ret 0;
-    ]
-    emit_rex_w!(buffer, cursor_ptr, phys_dst, src_phys);
-    emit_u8!(buffer, cursor_ptr, 139);
-    emit_modrm_reg!(buffer, cursor_ptr, phys_dst, src_phys);
-    ret 0;
+    ret ra_emit_move!(buffer, cursor_ptr, phys_dst, loc, 0);
 ]
 
 // ra_store_from_phys!
@@ -284,43 +247,14 @@ fn ra_store_from_phys!(buffer, cursor_ptr, v, src_phys, loc_map) [
         ret 0;
     ]
     loc = loc_map@[v];
-    if (loc < 64) [
-        dst_phys = loc;
-        if (dst_phys != src_phys) [
-            if ((dst_phys > 15) & (dst_phys < 48)) [
-                if ((src_phys > 15) & (src_phys < 48)) [
-                    emit_evex512!(buffer, cursor_ptr, dst_phys, src_phys, 0, 1, 1, 1, 111);
-                ] else [
-                    emit_vex3!(buffer, cursor_ptr, dst_phys & 15, src_phys, 0, 1, 1, 1, 110);
-                ]
-            ] else [
-                if ((src_phys > 15) & (src_phys < 48)) [
-                    ra_emit_vec_to_gpr!(buffer, cursor_ptr, dst_phys, src_phys);
-                ] else [
-                    emit_rex_w!(buffer, cursor_ptr, src_phys, dst_phys);
-                    emit_u8!(buffer, cursor_ptr, 137);
-                    emit_modrm_reg!(buffer, cursor_ptr, src_phys, dst_phys);
-                ]
-            ]
-        ]
+    if ((loc == 65535) | (loc == src_phys)) [
         ret 0;
     ]
-    if (loc != 65535) [
-        slot = loc - 64;
-        spill_reg = src_phys;
-        if ((src_phys > 15) & (src_phys < 48)) [
-            ra_emit_vec_to_gpr!(buffer, cursor_ptr, 0, src_phys);
-            spill_reg = 0;
-        ]
-        emit_rex_w!(buffer, cursor_ptr, spill_reg, 0);
-        emit_u8!(buffer, cursor_ptr, 137);
-        ra_emit_mem_operand!(buffer, cursor_ptr, spill_reg, slot);
-    ]
-    ret 0;
+    ret ra_emit_move!(buffer, cursor_ptr, loc, src_phys, 0);
 ]
 
 // ra_emit_bin!
-fn ra_emit_bin!(buffer, cursor_ptr, dst, src1, src2, aux_op, loc_map, w0, w2, iv) [
+fn ra_emit_bin!(buffer, cursor_ptr, dst, src1, src2, aux_op, loc_map, w0, w2) [
     dst_loc = loc_map@[dst];
     src1_loc = loc_map@[src1];
     src2_loc = 65535;
@@ -336,10 +270,10 @@ fn ra_emit_bin!(buffer, cursor_ptr, dst, src1, src2, aux_op, loc_map, w0, w2, iv
             if (dst_loc == src2_loc) [
                 s1 = 47;
             ]
-            ra_load_into_phys!(buffer, cursor_ptr, src1, s1, loc_map, iv);
+            ra_load_into_phys!(buffer, cursor_ptr, src1, s1, loc_map);
         ]
-        if ((aux_op == 7) | (aux_op == 8)) [
-            emit_evex512!(buffer, cursor_ptr, 34 - (aux_op * 4), s1, dst_loc, 1, 1, 1, 115);
+        if (((aux_op == 7) | (aux_op == 8)) & (((w0 >> 56) & 2) != 0)) [
+            emit_evex512!(buffer, cursor_ptr, 20 - (aux_op * 2), s1, dst_loc, 1, 1, 1, 122 - aux_op);
             emit_u8!(buffer, cursor_ptr, w2 & 255);
             ret 0;
         ]
@@ -349,11 +283,14 @@ fn ra_emit_bin!(buffer, cursor_ptr, dst, src1, src2, aux_op, loc_map, w0, w2, iv
         ]
         if ((s2 < 16) | (s2 > 47)) [
             s2 = 47;
-            ra_load_into_phys!(buffer, cursor_ptr, src2, 47, loc_map, iv);
+            ra_load_into_phys!(buffer, cursor_ptr, src2, 47, loc_map);
         ]
-        evex_map = 1 + (aux_op == 2);
-        // Packed EVEX opcodes: 0: 0xd4 (vpaddq), 1: 0xfb (vpsubq), 2: 0x40 (vpmullq), 4: 0xdb (vpandq), 5: 0xeb (vporq), 6: 0xef (vpxorq)
+        evex_map = 1 + ((aux_op == 2) | (aux_op > 6));
+        // Packed EVEX opcodes: 0: 0xd4 (vpaddq), 1: 0xfb (vpsubq), 2: 0x40 (vpmullq), 4: 0xdb (vpandq), 5: 0xeb (vporq), 6: 0xef (vpxorq), 7: 0x47 (vpsllvq), 8: 0x46 (vpsravq)
         evex_opc = (67531845268470740 >> (aux_op * 8)) & 255;
+        if (aux_op > 6) [
+            evex_opc = 78 - aux_op;
+        ]
         emit_evex512!(buffer, cursor_ptr, dst_loc, s2, s1, evex_map, 1, 1, evex_opc);
         ret 0;
     ]
@@ -363,22 +300,15 @@ fn ra_emit_bin!(buffer, cursor_ptr, dst, src1, src2, aux_op, loc_map, w0, w2, iv
 
     // Stage 2: Signed Integer Division Isolated Emission
     if (aux_op == 3) [
-        ra_load_into_phys!(buffer, cursor_ptr, src1, 0, loc_map, iv);
+        ra_load_into_phys!(buffer, cursor_ptr, src1, 0, loc_map);
         if (use_imm == 1) [
-            emit_u8!(buffer, cursor_ptr, 73);
-            emit_u8!(buffer, cursor_ptr, 186);
+            emit_bytes!(buffer, cursor_ptr, 47689, 2);
             emit_u32!(buffer, cursor_ptr, imm & 4294967295);
             emit_u32!(buffer, cursor_ptr, (imm >> 32) & 4294967295);
         ] else [
-            ra_load_into_phys!(buffer, cursor_ptr, src2, 10, loc_map, iv);
+            ra_load_into_phys!(buffer, cursor_ptr, src2, 10, loc_map);
         ]
-        emit_u8!(buffer, cursor_ptr, 82);
-        emit_u8!(buffer, cursor_ptr, 72);
-        emit_u8!(buffer, cursor_ptr, 153);
-        emit_u8!(buffer, cursor_ptr, 73);
-        emit_u8!(buffer, cursor_ptr, 247);
-        emit_u8!(buffer, cursor_ptr, 250);
-        emit_u8!(buffer, cursor_ptr, 90);
+        emit_bytes!(buffer, cursor_ptr, 25608687902607442, 7);
         ra_store_from_phys!(buffer, cursor_ptr, dst, 0, loc_map);
         ret 0;
     ]
@@ -392,12 +322,12 @@ fn ra_emit_bin!(buffer, cursor_ptr, dst, src1, src2, aux_op, loc_map, w0, w2, iv
     if ((use_imm == 0) & ((aux_op == 7) | (aux_op == 8) | (aux_op == 11))) [
         s1 = src1_loc;
         if (src1_loc > 15) [
-            ra_load_into_phys!(buffer, cursor_ptr, src1, 11, loc_map, iv);
+            ra_load_into_phys!(buffer, cursor_ptr, src1, 11, loc_map);
             s1 = 11;
         ]
         s2 = src2_loc;
         if (src2_loc > 15) [
-            ra_load_into_phys!(buffer, cursor_ptr, src2, 10, loc_map, iv);
+            ra_load_into_phys!(buffer, cursor_ptr, src2, 10, loc_map);
             s2 = 10;
         ]
         pp = 1 + (aux_op == 8);
@@ -452,7 +382,7 @@ fn ra_emit_bin!(buffer, cursor_ptr, dst, src1, src2, aux_op, loc_map, w0, w2, iv
     if ((use_imm == 1) & ((aux_op == 2) | (is_zext == 1))) [
         s1 = src1_loc;
         if (src1_loc > 15) [
-            ra_load_into_phys!(buffer, cursor_ptr, src1, target_phys, loc_map, iv);
+            ra_load_into_phys!(buffer, cursor_ptr, src1, target_phys, loc_map);
             s1 = target_phys;
         ]
         emit_rex_w!(buffer, cursor_ptr, target_phys, s1);
@@ -482,12 +412,12 @@ fn ra_emit_bin!(buffer, cursor_ptr, dst, src1, src2, aux_op, loc_map, w0, w2, iv
     s2_phys = src2_loc;
     if (use_imm == 0) [
         if ((src2_loc > 15) | ((target_phys == src2_loc) & (target_phys != src1_loc))) [
-            ra_load_into_phys!(buffer, cursor_ptr, src2, 11, loc_map, iv);
+            ra_load_into_phys!(buffer, cursor_ptr, src2, 11, loc_map);
             s2_phys = 11;
         ]
     ]
     if (target_phys != src1_loc) [
-        ra_load_into_phys!(buffer, cursor_ptr, src1, target_phys, loc_map, iv);
+        ra_load_into_phys!(buffer, cursor_ptr, src1, target_phys, loc_map);
     ]
 
     if (use_imm == 1) [
@@ -521,10 +451,10 @@ fn ra_emit_bin!(buffer, cursor_ptr, dst, src1, src2, aux_op, loc_map, w0, w2, iv
 ]
 
 // ra_emit_cmp!
-fn ra_emit_cmp!(buffer, cursor_ptr, dst, src1, src2, cmp_op, loc_map, w0, w2, is_fused, iv) [
+fn ra_emit_cmp!(buffer, cursor_ptr, dst, src1, src2, cmp_op, loc_map, w0, w2, is_fused) [
     s1_reg = loc_map@[src1];
     if (s1_reg > 15) [
-        ra_load_into_phys!(buffer, cursor_ptr, src1, 11, loc_map, iv);
+        ra_load_into_phys!(buffer, cursor_ptr, src1, 11, loc_map);
         s1_reg = 11;
     ]
     if (((w0 >> 56) & 2) != 0) [
@@ -547,7 +477,7 @@ fn ra_emit_cmp!(buffer, cursor_ptr, dst, src1, src2, cmp_op, loc_map, w0, w2, is
         ] else [
             s2_reg = s2_loc;
             if (s2_loc > 15) [
-                ra_load_into_phys!(buffer, cursor_ptr, src2, 10, loc_map, iv);
+                ra_load_into_phys!(buffer, cursor_ptr, src2, 10, loc_map);
                 s2_reg = 10;
             ]
             emit_rex_w!(buffer, cursor_ptr, s2_reg, s1_reg);
@@ -568,28 +498,28 @@ fn ra_emit_cmp!(buffer, cursor_ptr, dst, src1, src2, cmp_op, loc_map, w0, w2, is
 ]
 
 // ra_emit_epilogue!
-fn ra_emit_epilogue!(buffer, cursor_ptr, ret_reg, loc_map, iv) [
+fn ra_emit_epilogue!(buffer, cursor_ptr, ret_reg, loc_map) [
     if (ret_reg != 4294967295) [
-        ra_load_into_phys!(buffer, cursor_ptr, ret_reg, 0, loc_map, iv);
+        ra_load_into_phys!(buffer, cursor_ptr, ret_reg, 0, loc_map);
     ]
     emit_u32!(buffer, cursor_ptr, 1575782728);
     emit_u8!(buffer, cursor_ptr, 195);
     ret 0;
 ]
 
-fn ra_emit_select!(buffer, cursor_ptr, dst, cond, then_val, else_val, loc_map, fused_cmp_op, iv) [
+fn ra_emit_select!(buffer, cursor_ptr, dst, cond, then_val, else_val, loc_map, fused_cmp_op) [
     dst_loc = loc_map@[dst];
     target_phys = dst_loc;
     if (dst_loc > 15) [
         target_phys = 11;
     ]
 
-    ra_load_into_phys!(buffer, cursor_ptr, else_val, target_phys, loc_map, iv);
+    ra_load_into_phys!(buffer, cursor_ptr, else_val, target_phys, loc_map);
 
     if (fused_cmp_op == 255) [
         cond_phys = loc_map@[cond];
         if (cond_phys > 15) [
-            ra_load_into_phys!(buffer, cursor_ptr, cond, 10, loc_map, iv);
+            ra_load_into_phys!(buffer, cursor_ptr, cond, 10, loc_map);
             cond_phys = 10;
         ]
 
@@ -601,7 +531,7 @@ fn ra_emit_select!(buffer, cursor_ptr, dst, cond, then_val, else_val, loc_map, f
 
     then_phys = loc_map@[then_val];
     if (then_phys > 15) [
-        ra_load_into_phys!(buffer, cursor_ptr, then_val, 10, loc_map, iv);
+        ra_load_into_phys!(buffer, cursor_ptr, then_val, 10, loc_map);
         then_phys = 10;
     ]
 
@@ -643,6 +573,108 @@ fn emit_jcc_br!(buffer, cursor_ptr, jcc, tgt_idx, fixup_table, fixup_count) [
     ret 0;
 ]
 
+fn emit_branch_pair!(buffer, cursor_ptr, cur_idx, dir_jcc, then_idx, else_idx, fixup_table, fixup_count) [
+    if (then_idx == (cur_idx + 1)) [
+        ret emit_jcc_br!(buffer, cursor_ptr, dir_jcc ^ 1, else_idx, fixup_table, fixup_count);
+    ]
+    emit_jcc_br!(buffer, cursor_ptr, dir_jcc, then_idx, fixup_table, fixup_count);
+    if (else_idx != (cur_idx + 1)) [
+        emit_br!(buffer, cursor_ptr, else_idx, fixup_table, fixup_count);
+    ]
+    ret 0;
+]
+
+fn find_next_skip_const!(tape_ptr, tape_len, curr_idx, mask, want) [
+    if ((curr_idx + 2) < tape_len) [
+        if ((tape_ptr@[((curr_idx + 1) * 4)] & mask) == want) [
+            ret curr_idx + 1;
+        ]
+        if (((curr_idx + 3) < tape_len) & ((tape_ptr@[((curr_idx + 1) * 4)] & 255) < 2)) [
+            if ((tape_ptr@[((curr_idx + 2) * 4)] & mask) == want) [
+                ret curr_idx + 2;
+            ]
+        ]
+    ]
+    ret 65535;
+]
+
+// Bit-test fusion: AND -> [CONST 0] -> CMP(0) -> BRIF
+fn try_emit_bittest!(buffer, cursor_ptr, desc, curr_idx, dst, src1, w0, w2, fixup_table, fixup_count) [
+    tape_ptr = desc@[0];
+    cmp_idx = find_next_skip_const!(tape_ptr, desc@[1], curr_idx, 255, 5);
+    if ((cmp_idx == 65535) | (((w0 >> 56) & 2) == 0) | (src1 == 65535)) [
+        ret 0;
+    ]
+    brif_idx = cmp_idx + 1;
+    c_off = cmp_idx * 4;
+    c_w0 = tape_ptr@[c_off];
+    c_dst = (c_w0 >> 16) & 65535;
+    c_src1 = tape_ptr@[(c_off + 1)] & 4294967295;
+    cmp_op = (c_w0 >> 8) & 255;
+    b_off = brif_idx * 4;
+    b_w0 = tape_ptr@[b_off];
+    if (((b_w0 & 255) != 11) | ((tape_ptr@[(b_off + 1)] & 4294967295) != c_dst) | (cmp_op > 1) | (c_src1 != dst)) [
+        ret 0;
+    ]
+    if ((((c_w0 >> 56) & 2) == 0) | (tape_ptr@[(c_off + 2)] != 0)) [
+        ret 0;
+    ]
+    var_phys = desc@[11]@[src1];
+    if ((var_phys > 15) | ((desc@[13]@[dst] & 4294967295) > brif_idx)) [
+        ret 0;
+    ]
+    if ((w2 > 0) & (w2 < 256) & (var_phys < 4)) [
+        emit_u8!(buffer, cursor_ptr, 246);
+        emit_u8!(buffer, cursor_ptr, 192 + var_phys);
+        emit_u8!(buffer, cursor_ptr, w2 & 255);
+    ] else [
+        emit_rex_b!(buffer, cursor_ptr, var_phys);
+        emit_u8!(buffer, cursor_ptr, 247);
+        emit_u8!(buffer, cursor_ptr, 192 + (var_phys & 7));
+        emit_u32!(buffer, cursor_ptr, w2);
+    ]
+    b_w2 = tape_ptr@[(b_off + 2)];
+    emit_branch_pair!(buffer, cursor_ptr, brif_idx, 133 - (cmp_op == 0), b_w2 & 4294967295, b_w2 >> 32, fixup_table, fixup_count);
+    ret brif_idx + 1;
+]
+
+// 3-term SIB LEA fusion: ADD t1 = r1 + r2; [CONST]; ADD t2 = t1 + imm; ASSIGN r1 = t2
+fn try_emit_add_lea3!(buffer, cursor_ptr, desc, curr_idx, dst, src1, src2) [
+    tape_ptr = desc@[0];
+    add2_idx = find_next_skip_const!(tape_ptr, desc@[1], curr_idx, 65535, 4);
+    if (add2_idx == 65535) [
+        ret 0;
+    ]
+    a2_off = add2_idx * 4;
+    a2_w0 = tape_ptr@[a2_off];
+    t2 = (a2_w0 >> 16) & 65535;
+    if (((tape_ptr@[(a2_off + 1)] & 4294967295) != dst) | (((a2_w0 >> 56) & 2) == 0)) [
+        ret 0;
+    ]
+    asn_idx = add2_idx + 1;
+    asn_off = asn_idx * 4;
+    asn_w0 = tape_ptr@[asn_off];
+    if (((asn_w0 & 255) != 9) | ((tape_ptr@[(asn_off + 1)] & 4294967295) != t2)) [
+        ret 0;
+    ]
+    final_dst = (asn_w0 >> 16) & 65535;
+    if ((final_dst != src1) & (final_dst != src2)) [
+        ret 0;
+    ]
+    loc_map = desc@[11];
+    if ((loc_map@[final_dst] > 15) | (loc_map@[src1] > 15) | (loc_map@[src2] > 15) | ((desc@[13]@[dst] & 4294967295) > add2_idx)) [
+        ret 0;
+    ]
+    base_r = src1;
+    idx_r = src2;
+    if (final_dst == src2) [
+        base_r = src2;
+        idx_r = src1;
+    ]
+    emit_sib_lea!(buffer, cursor_ptr, loc_map@[final_dst], loc_map@[base_r], loc_map@[idx_r], 0, tape_ptr@[(a2_off + 2)]);
+    ret asn_idx + 1;
+]
+
 fn patch_jumps!(buffer, inst_offsets, fixup_table, total_fixups) [
     loop (curr_fixup:10000000 = 0 .. total_fixups) [
         patch_pos = fixup_table@[(curr_fixup * 2)];
@@ -677,7 +709,6 @@ fn spine_param_reg!(p) [
 fn compile_tape!(buffer, cursor_ptr, desc, inst_offsets, fixup_table, fixup_count, call_fixups, call_fixup_count) [
     tape_ptr = desc@[0];
     tape_len = desc@[1];
-    iv = desc@[3];
     call_table = desc@[6];
     loc_map = desc@[11];
     end_array = desc@[13];
@@ -739,7 +770,7 @@ fn compile_tape!(buffer, cursor_ptr, desc, inst_offsets, fixup_table, fixup_coun
             if ((opcode == 2) | (opcode == 7)) [
                 dst_loc = loc_map@[dst];
                 if ((opcode == 7) & (((w0 >> 32) & 1) != 0) & ((dst_loc < 16) | (dst_loc > 47))) [
-                    ra_load_into_phys!(buffer, cursor_ptr, dst, 47, loc_map, iv);
+                    ra_load_into_phys!(buffer, cursor_ptr, dst, 47, loc_map);
                     dst_loc = 47;
                 ]
                 reg_phys = dst_loc * (dst_loc < 16);
@@ -747,7 +778,7 @@ fn compile_tape!(buffer, cursor_ptr, desc, inst_offsets, fixup_table, fixup_coun
                 base_phys = loc_map@[src1];
                 if ((base_phys > 15) | ((base_phys == 0) & (opcode == 7) & (reg_phys == 0))) [
                     base_phys = 11;
-                    ra_load_into_phys!(buffer, cursor_ptr, src1, 11, loc_map, iv);
+                    ra_load_into_phys!(buffer, cursor_ptr, src1, 11, loc_map);
                 ]
 
                 idx_phys = 65535;
@@ -755,7 +786,7 @@ fn compile_tape!(buffer, cursor_ptr, desc, inst_offsets, fixup_table, fixup_coun
                     idx_phys = loc_map@[src2];
                     if ((idx_phys > 15) | ((idx_phys == 0) & (opcode == 7) & (reg_phys == 0))) [
                         idx_phys = 10;
-                        ra_load_into_phys!(buffer, cursor_ptr, src2, 10, loc_map, iv);
+                        ra_load_into_phys!(buffer, cursor_ptr, src2, 10, loc_map);
                     ]
                 ]
 
@@ -773,7 +804,7 @@ fn compile_tape!(buffer, cursor_ptr, desc, inst_offsets, fixup_table, fixup_coun
                     emit_u32!(buffer, cursor_ptr, w2);
                 ] else [
                     if ((opcode == 7) & (reg_phys == 0)) [
-                        ra_load_into_phys!(buffer, cursor_ptr, dst, 0, loc_map, iv);
+                        ra_load_into_phys!(buffer, cursor_ptr, dst, 0, loc_map);
                     ]
 
                     rex_w = 8;
@@ -836,12 +867,12 @@ fn compile_tape!(buffer, cursor_ptr, desc, inst_offsets, fixup_table, fixup_coun
                 argc = call_table@[(word_idx + 1)] & 4294967295;
                 args_ptr = call_table@[(word_idx + 2)];
                 if (argc == 1) [
-                    ra_load_into_phys!(buffer, cursor_ptr, args_ptr@[0], spine_param_reg!(0), loc_map, iv);
+                    ra_load_into_phys!(buffer, cursor_ptr, args_ptr@[0], spine_param_reg!(0), loc_map);
                 ]
                 if (argc > 1) [
                     loop (arg_idx:14 = 0 .. argc) [
                         if (arg_idx < 14) [
-                            ra_load_into_phys!(buffer, cursor_ptr, args_ptr@[arg_idx], 0, loc_map, iv);
+                            ra_load_into_phys!(buffer, cursor_ptr, args_ptr@[arg_idx], 0, loc_map);
                             emit_u8!(buffer, cursor_ptr, 80);
                         ]
                     ]
@@ -871,140 +902,23 @@ fn compile_tape!(buffer, cursor_ptr, desc, inst_offsets, fixup_table, fixup_coun
                 ]
 
                 ra_store_from_phys!(buffer, cursor_ptr, dst, 0, loc_map);
+                if ((desc@[9] != 0) & (((w0 >> 48) & 255) > 2)) [
+                    emit_evex_init_ramp30!(buffer, cursor_ptr);
+                ]
             ]
 
             if (opcode == 4) [
-                fused = 0;
+                fused_skip = 0;
                 if (aux == 4) [
-                    // Bit-test fusion: AND -> [CONST 0] -> CMP(0) -> BRIF
-                    cmp_idx = 65535;
-                    if ((curr_idx + 2) < tape_len) [
-                        if ((tape_ptr@[((curr_idx + 1) * 4)] & 255) == 5) [
-                            cmp_idx = curr_idx + 1;
-                        ]
-                    ]
-                    if ((cmp_idx == 65535) & ((curr_idx + 3) < tape_len)) [
-                        k_opc = tape_ptr@[((curr_idx + 1) * 4)] & 255;
-                        if ((k_opc < 2) & ((tape_ptr@[((curr_idx + 2) * 4)] & 255) == 5)) [
-                            cmp_idx = curr_idx + 2;
-                        ]
-                    ]
-                    if (cmp_idx != 65535) [
-                        brif_idx = cmp_idx + 1;
-                        c_off = cmp_idx * 4;
-                        c_w0 = tape_ptr@[c_off];
-                        c_dst = (c_w0 >> 16) & 65535;
-                        c_w1 = tape_ptr@[(c_off + 1)];
-                        c_src1 = c_w1 & 4294967295;
-
-                        b_off = brif_idx * 4;
-                        b_w0 = tape_ptr@[b_off];
-                        b_w1 = tape_ptr@[(b_off + 1)];
-
-                        if (((b_w0 & 255) == 11) & ((b_w1 & 4294967295) == c_dst) & (((c_w0 >> 8) & 255) < 2) & (c_src1 == dst)) [
-                            if (((c_w0 >> 56) & 2) != 0) [
-                                if (tape_ptr@[(c_off + 2)] == 0) [
-                                    and_var = 65535;
-                                    and_mask = 0;
-                                    if (((w0 >> 56) & 2) != 0) [
-                                        and_var = src1;
-                                        and_mask = w2;
-                                    ]
-                                    if (and_var != 65535) [
-                                        if ((loc_map@[and_var] < 16) & ((end_array@[dst] & 4294967295) < (brif_idx + 1))) [
-                                            fused = 1;
-                                            var_phys = loc_map@[and_var];
-                                            is_byte_mask = (and_mask > 0) & (and_mask < 256) & (var_phys < 4);
-                                            if (is_byte_mask == 1) [
-                                                emit_u8!(buffer, cursor_ptr, 246);
-                                                emit_u8!(buffer, cursor_ptr, 192 + var_phys);
-                                                emit_u8!(buffer, cursor_ptr, and_mask & 255);
-                                            ] else [
-                                                emit_rex_b!(buffer, cursor_ptr, var_phys);
-                                                emit_u8!(buffer, cursor_ptr, 247);
-                                                emit_u8!(buffer, cursor_ptr, 192 + (var_phys & 7));
-                                                emit_u32!(buffer, cursor_ptr, and_mask);
-                                            ]
-
-                                            cmp_op = (c_w0 >> 8) & 255;
-                                            dir_jcc = 133 - (cmp_op == 0);
-
-                                            b_w2 = tape_ptr@[(b_off + 2)];
-                                            b_then = b_w2 & 4294967295;
-                                            b_else = b_w2 >> 32;
-
-                                            if (b_then == (brif_idx + 1)) [
-                                                emit_jcc_br!(buffer, cursor_ptr, dir_jcc ^ 1, b_else, fixup_table, fixup_count);
-                                            ] else [
-                                                emit_jcc_br!(buffer, cursor_ptr, dir_jcc, b_then, fixup_table, fixup_count);
-                                                if (b_else != (brif_idx + 1)) [
-                                                    emit_br!(buffer, cursor_ptr, b_else, fixup_table, fixup_count);
-                                                ]
-                                            ]
-                                            skip_until = brif_idx + 1;
-                                        ]
-                                    ]
-                                ]
-                            ]
-                        ]
-                    ]
+                    fused_skip = try_emit_bittest!(buffer, cursor_ptr, desc, curr_idx, dst, src1, w0, w2, fixup_table, fixup_count);
                 ]
-                if ((aux == 0) & (fused == 0)) [
-                    // 3-term SIB LEA fusion: ADD t1 = r1 + r2; [CONST]; ADD t2 = t1 + imm; ASSIGN r1 = t2
-                    add2_idx = 65535;
-                    if ((curr_idx + 2) < tape_len) [
-                        w0_n1 = tape_ptr@[((curr_idx + 1) * 4)];
-                        if ((w0_n1 & 65535) == 4) [
-                            add2_idx = curr_idx + 1;
-                        ]
-                    ]
-                    if ((add2_idx == 65535) & ((curr_idx + 3) < tape_len)) [
-                        k_opc = tape_ptr@[((curr_idx + 1) * 4)] & 255;
-                        if (k_opc < 2) [
-                            w0_n2 = tape_ptr@[((curr_idx + 2) * 4)];
-                            if ((w0_n2 & 65535) == 4) [
-                                add2_idx = curr_idx + 2;
-                            ]
-                        ]
-                    ]
-                    if (add2_idx != 65535) [
-                        a2_off = add2_idx * 4;
-                        a2_w0 = tape_ptr@[a2_off];
-                        t2 = (a2_w0 >> 16) & 65535;
-                        a2_w1 = tape_ptr@[(a2_off + 1)];
-                        a2_s1 = a2_w1 & 4294967295;
-                        if (a2_s1 == dst) [
-                            if (((a2_w0 >> 56) & 2) != 0) [
-                                asn_idx = add2_idx + 1;
-                                asn_off = asn_idx * 4;
-                                asn_w0 = tape_ptr@[asn_off];
-                                asn_w1 = tape_ptr@[(asn_off + 1)];
-                                if (((asn_w0 & 255) == 9) & ((asn_w1 & 4294967295) == t2)) [
-                                    final_dst = (asn_w0 >> 16) & 65535;
-                                    if ((final_dst == src1) | (final_dst == src2)) [
-                                        if ((loc_map@[final_dst] < 16) & (loc_map@[src1] < 16) & (loc_map@[src2] < 16) & ((end_array@[dst] & 4294967295) < (add2_idx + 1))) [
-                                            fused = 1;
-                                            base_r = src1;
-                                            idx_r = src2;
-                                            if (final_dst == src2) [
-                                                base_r = src2;
-                                                idx_r = src1;
-                                            ]
-                                            target_phys = loc_map@[final_dst];
-                                            base_phys = loc_map@[base_r];
-                                            idx_phys = loc_map@[idx_r];
-                                            imm = tape_ptr@[(a2_off + 2)];
-                                            emit_sib_lea!(buffer, cursor_ptr, target_phys, base_phys, idx_phys, 0, imm);
-                                            skip_until = asn_idx + 1;
-                                        ]
-                                    ]
-                                ]
-                            ]
-                        ]
-                    ]
+                if ((aux == 0) & (fused_skip == 0)) [
+                    fused_skip = try_emit_add_lea3!(buffer, cursor_ptr, desc, curr_idx, dst, src1, src2);
                 ]
-                if (fused == 0) [
-                    ra_emit_bin!(buffer, cursor_ptr, dst, src1, src2, aux, loc_map, w0, w2, iv);
+                if (fused_skip != 0) [
+                    skip_until = fused_skip;
+                ] else [
+                    ra_emit_bin!(buffer, cursor_ptr, dst, src1, src2, aux, loc_map, w0, w2);
                 ]
             ]
 
@@ -1021,7 +935,7 @@ fn compile_tape!(buffer, cursor_ptr, desc, inst_offsets, fixup_table, fixup_coun
                         ]
                     ]
                 ]
-                ra_emit_cmp!(buffer, cursor_ptr, dst, src1, src2, aux, loc_map, w0, w2, is_fused, iv);
+                ra_emit_cmp!(buffer, cursor_ptr, dst, src1, src2, aux, loc_map, w0, w2, is_fused);
             ]
 
             if (opcode == 6) [
@@ -1032,21 +946,15 @@ fn compile_tape!(buffer, cursor_ptr, desc, inst_offsets, fixup_table, fixup_coun
                         fused_cmp_op = (prev_w0 >> 8) & 255;
                     ]
                 ]
-                ra_emit_select!(buffer, cursor_ptr, dst, src1, src2, w2, loc_map, fused_cmp_op, iv);
+                ra_emit_select!(buffer, cursor_ptr, dst, src1, src2, w2, loc_map, fused_cmp_op);
             ]
 
             if (opcode == 9) [
                 dst_loc = loc_map@[dst];
-                load_target = dst_loc;
-                if (dst_loc > 47) [
-                    load_target = 10;
+                src1_loc = loc_map@[src1];
+                if ((dst_loc != 65535) & (src1_loc != 65535) & (dst_loc != src1_loc)) [
+                    ra_emit_move!(buffer, cursor_ptr, dst_loc, src1_loc, (w0 >> 32) & 65535);
                 ]
-                src1_phys = loc_map@[src1];
-                if (src1_phys > 47) [
-                    ra_load_into_phys!(buffer, cursor_ptr, src1, load_target, loc_map, iv);
-                    src1_phys = load_target;
-                ]
-                ra_store_from_phys!(buffer, cursor_ptr, dst, src1_phys, loc_map);
             ]
 
             if (opcode == 12) [
@@ -1055,7 +963,7 @@ fn compile_tape!(buffer, cursor_ptr, desc, inst_offsets, fixup_table, fixup_coun
                 if (dst_loc > 15) [
                     target_phys = 10;
                 ]
-                ra_load_into_phys!(buffer, cursor_ptr, src1, target_phys, loc_map, iv);
+                ra_load_into_phys!(buffer, cursor_ptr, src1, target_phys, loc_map);
                 emit_rex_b!(buffer, cursor_ptr, target_phys);
                 emit_u8!(buffer, cursor_ptr, 247);
                 emit_modrm_reg!(buffer, cursor_ptr, 3, target_phys);
@@ -1063,7 +971,7 @@ fn compile_tape!(buffer, cursor_ptr, desc, inst_offsets, fixup_table, fixup_coun
             ]
 
             if (opcode == 8) [
-                ra_emit_epilogue!(buffer, cursor_ptr, src1, loc_map, iv);
+                ra_emit_epilogue!(buffer, cursor_ptr, src1, loc_map);
             ]
 
             if (opcode == 10) [
@@ -1071,38 +979,34 @@ fn compile_tape!(buffer, cursor_ptr, desc, inst_offsets, fixup_table, fixup_coun
                 if (curr_idx > 0) [
                     is_dead = (tape_ptr@[((curr_idx - 1) * 4)] & 255) == 8;
                 ]
-                if (is_dead == 0) [
+                if ((is_dead == 0) & (w2 != (curr_idx + 1))) [
                     emit_br!(buffer, cursor_ptr, w2, fixup_table, fixup_count);
                 ]
             ]
 
             if (opcode == 11) [
                 dir_jcc = 133;
+                is_cmp = 0;
                 if (curr_idx > 0) [
                     prev_w0 = tape_ptr@[((curr_idx - 1) * 4)];
                     if (((prev_w0 & 255) == 5) & (((prev_w0 >> 16) & 65535) == src1)) [
                         cmp_op = (prev_w0 >> 8) & 255;
                         dir_jcc = 132 + (cmp_op == 1) + ((cmp_op == 2) * 8) + ((cmp_op == 3) * 11);
-                    ] else [
-                        src1_phys = loc_map@[src1];
-                        if (src1_phys > 15) [
-                            ra_load_into_phys!(buffer, cursor_ptr, src1, 0, loc_map, iv);
-                            src1_phys = 0;
-                        ]
-                        emit_rex_w!(buffer, cursor_ptr, src1_phys, src1_phys);
-                        emit_u8!(buffer, cursor_ptr, 133);
-                        emit_modrm_reg!(buffer, cursor_ptr, src1_phys, src1_phys);
+                        is_cmp = 1;
                     ]
+                ]
+                if (is_cmp == 0) [
+                    src1_phys = loc_map@[src1];
+                    if (src1_phys > 15) [
+                        ra_load_into_phys!(buffer, cursor_ptr, src1, 0, loc_map);
+                        src1_phys = 0;
+                    ]
+                    emit_rex_w!(buffer, cursor_ptr, src1_phys, src1_phys);
+                    emit_u8!(buffer, cursor_ptr, 133);
+                    emit_modrm_reg!(buffer, cursor_ptr, src1_phys, src1_phys);
                 ]
 
-                if (then_idx == (curr_idx + 1)) [
-                    emit_jcc_br!(buffer, cursor_ptr, dir_jcc ^ 1, else_idx, fixup_table, fixup_count);
-                ] else [
-                    emit_jcc_br!(buffer, cursor_ptr, dir_jcc, then_idx, fixup_table, fixup_count);
-                    if (else_idx != (curr_idx + 1)) [
-                        emit_br!(buffer, cursor_ptr, else_idx, fixup_table, fixup_count);
-                    ]
-                ]
+                emit_branch_pair!(buffer, cursor_ptr, curr_idx, dir_jcc, then_idx, else_idx, fixup_table, fixup_count);
             ]
         ]
     ]
@@ -1136,7 +1040,7 @@ fn compile_function_linked!(buffer, cursor_ptr, desc, arena, call_fixups, call_f
     ]
 
     if (desc@[9] != 0) [
-        emit_evex_init_ramp30!(buffer, cursor_ptr, desc@[9]);
+        emit_evex_init_ramp30!(buffer, cursor_ptr);
     ]
 
     inst_offsets = arena_alloc_words!(arena, tape_len + 1);
@@ -1187,13 +1091,26 @@ fn compile_program!(buffer, cursor_ptr, prog_desc, arena, total_insts) [
     ret patch_call_fixups!(buffer, func_by_sym, call_fixups, call_fixup_count@[0]);
 ]
 
-fn emit_safe_payload!(code_len, main_offset, arena) [
-    // 32-Byte Fixed .safe Header (SINC Aligned Format Executable)
-    // Magic: 0x53414645 ("SAFE"), Version: 1, 32-byte Natural Hardware Alignment
-    safe_header = arena_alloc_words!(arena, 4);
-    safe_header@[0] = 1396786245 | (1 << 32); // Magic "SAFE" (0x53414645), Version 1
-    safe_header@[1] = code_len;              // Code Payload Size in Bytes
-    safe_header@[2] = main_offset;           // Entrypoint Offset
-    safe_header@[3] = 32;                    // Alignment Boundary (32 Bytes)
+fn emit_safe_payload!(code_len, main_func, arena) [
+    // 64-Byte Fixed .safe v2 Header (Magic "SAFE", Version 2, 64B Cache-Line Alignment + Certificate)
+    safe_header = arena_alloc_words!(arena, 8);
+    safe_header@[0] = 1396786245 | (2 << 32);
+    safe_header@[1] = code_len;
+    safe_header@[2] = main_func@[10];
+    safe_header@[3] = 64;
+    param_cnt = main_func@[5];
+    safe_header@[4] = ((main_func@[12] >> 2) & 255) | (((main_func@[12] >> 10) & 1) << 8) | (((main_func@[12] >> 11) & 255) << 16) | (param_cnt << 24);
+    safe_header@[5] = 0;
+    safe_header@[6] = 0;
+    safe_header@[7] = 0;
+    if (main_func@[4] != 0) [
+        loop (pi:5 = 0 .. 5) [
+            if (pi < param_cnt) [
+                pm = main_func@[4]@[pi];
+                w_idx = 5 + (pi >> 1);
+                safe_header@[w_idx] = safe_header@[w_idx] | ((((pm >> 32) & 268435455) | (((pm & META_HANDLE) != 0) << 28)) << ((pi & 1) * 32));
+            ]
+        ]
+    ]
     ret safe_header;
 ]

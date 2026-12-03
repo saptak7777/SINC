@@ -1,0 +1,19 @@
+// EXPECT: 42
+// Regression (A2): ERLS must not flatten blocks that overwrite their own branch condition
+fn f(c) [
+    y = 1;
+    if (c) [
+        c = 0;
+        y = 42;
+    ]
+    ret (c * 100 + y) & 255;
+]
+
+fn main() [
+    c = 0;
+    loop (i:2 = 0 .. 1) [
+        c = 1;
+    ]
+    ret f(c);
+]
+

@@ -3,7 +3,7 @@
 // LIT Runtime: Pure Extension Dispatcher
 // ==========================================
 
-fn str_len_null(str_ptr) [
+fn str_len_null!(str_ptr) [
     loop (idx:4096 = 0 .. 4096) [
         if (str_ptr@[idx * 1] == 0) [
             ret idx;
@@ -12,8 +12,8 @@ fn str_len_null(str_ptr) [
     ret 0;
 ]
 
-fn detect_file_kind(path_ptr) [
-    len = str_len_null(path_ptr);
+fn detect_file_kind!(path_ptr) [
+    len = str_len_null!(path_ptr);
     if (len > 9) [
         s0 = path_ptr@[(len - 10) * 1];
         s1 = path_ptr@[(len - 9) * 1];

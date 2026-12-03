@@ -3,15 +3,14 @@
 // Test: Broadcast scalar invariant function arguments in AVX-512 array stores
 extern fn mmap!();
 
-fn test_fill_dyn!(arr, val) [
+fn test_fill_dyn!(arr:128@, val) [
     loop (w:128 = 0 .. 128) [
         arr@[w] = val;
     ]
     ret 0;
 ]
 
-fn main!() [
-    arr = mmap!(0, 4096, 3, 34, -1, 0);
+fn run_fill!(arr:128@) [
     test_fill_dyn!(arr, 777777);
     loop (i:128 = 0 .. 128) [
         if (arr@[i] != 777777) [
@@ -27,5 +26,12 @@ fn main!() [
     ]
 
     ret 42;
+]
+
+fn main!() [
+    raw [
+        arr:128@ = mmap!(0, 4096, 3, 34, -1, 0);
+    ]
+    ret run_fill!(arr);
 ]
 

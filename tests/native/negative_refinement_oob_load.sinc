@@ -1,7 +1,15 @@
 // COMPILE_ERROR: 15
 // Test: Compile-time rejection of out-of-bounds array load on bounded buffer
-fn main() [
-    buf:64 = 0;
+extern fn mmap!();
+
+fn main!() [
+    raw_p = mmap!(0, 4096, 3, 34, -1, 0);
+    if (raw_p < 1) [
+        ret 1;
+    ]
+    raw [
+        buf:64@ = raw_p;
+    ]
     val = buf@[100];
     ret val;
 ]

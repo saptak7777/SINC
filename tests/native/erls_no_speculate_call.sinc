@@ -1,0 +1,26 @@
+// EXPECT: 42
+// Test: erls never speculates non-inlined CALLs across a conditional guard or passes un-selected call args
+fn helper1(x) [
+    if (x < 0) [
+        ret 99;
+    ]
+    ret x + 10;
+]
+
+fn helper2(y) [
+    if (y < 0) [
+        ret 88;
+    ]
+    ret y * 2;
+]
+
+fn main!() [
+    x = 11;
+    res = 0;
+    if (x > 0) [
+        a = helper1(x);
+        b = helper2(a);
+        res = b;
+    ]
+    ret res;
+]

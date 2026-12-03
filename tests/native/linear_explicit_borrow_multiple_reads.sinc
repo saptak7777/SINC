@@ -1,9 +1,18 @@
 // EXPECT: 30
-// Test: Explicit borrow with trailing tilde allows reading a linear resource multiple times
+// Test: Explicit borrow via @ allows reading a linear resource multiple times
+extern fn mmap!();
+
 fn main!() [
-    packet:8 = 10;
-    a = packet~;
-    b = packet~;
-    c = packet~;
+    raw_p = mmap!(0, 4096, 3, 34, -1, 0);
+    if (raw_p < 1) [
+        ret 1;
+    ]
+    raw [
+        packet:8@ = raw_p;
+    ]
+    packet@[0] = 10;
+    a = packet@[0];
+    b = packet@[0];
+    c = packet@[0];
     ret a + b + c;
 ]

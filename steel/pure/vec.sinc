@@ -20,11 +20,11 @@ fn vec_new!(arena, initial_cap) [
     ret vec;
 ]
 
-fn vec_len(vec) [
+fn vec_len!(vec) [
     ret vec.VEC_LEN;
 ]
 
-fn vec_get(vec, index) [
+fn vec_get!(vec, index) [
     data = vec.VEC_DATA;
     ret data@[index];
 ]

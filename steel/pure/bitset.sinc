@@ -38,7 +38,7 @@ fn bitset_clear!(words, bit_idx) [
     ret 0;
 ]
 
-fn bitset_test(words, bit_idx) [
+fn bitset_test!(words, bit_idx) [
     w_idx = bit_idx >> 6;
     b_idx = bit_idx & 63;
     ret (words@[w_idx] >> b_idx) & 1;
@@ -65,7 +65,7 @@ fn bitset_copy!(dst_words, src_words, num_words) [
     ret 0;
 ]
 
-fn bitset_is_empty(words, num_words) [
+fn bitset_is_empty!(words, num_words) [
     loop (i:1000000 = 0 .. num_words) [
         if (words@[i] != 0) [
             ret 0;

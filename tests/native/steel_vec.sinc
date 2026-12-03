@@ -27,11 +27,11 @@ fn vec_new!(arena, initial_cap) [
     ret vec;
 ]
 
-fn vec_len(vec) [
+fn vec_len!(vec) [
     ret vec.VEC_LEN;
 ]
 
-fn vec_get(vec, index) [
+fn vec_get!(vec, index) [
     data = vec.VEC_DATA;
     ret data@[index];
 ]
@@ -107,9 +107,9 @@ fn main!() [
     last = vec_pop!(v);
     
     // Check item at index 4 (4 * 5 = 20)
-    idx4 = vec_get(v, 4);
+    idx4 = vec_get!(v, 4);
     
     // last = 95, idx4 = 20, new len = 19.
     // 95 - 20 + 19 + 5 = 99
-    ret (last - idx4) + vec_len(v) + 5;
+    ret (last - idx4) + vec_len!(v) + 5;
 ]

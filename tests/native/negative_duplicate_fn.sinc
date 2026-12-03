@@ -1,0 +1,14 @@
+// COMPILE_ERROR: 6
+// Regression (B4): Duplicate function definition must be rejected
+fn dup() [
+    ret 1;
+]
+
+fn dup() [
+    ret 2;
+]
+
+fn main() [
+    ret dup();
+]
+

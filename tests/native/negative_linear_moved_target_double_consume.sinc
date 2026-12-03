@@ -1,9 +1,17 @@
 // COMPILE_ERROR: 8
 // Test: Target of a linear move is linear and cannot be consumed twice
+extern fn mmap!();
+
 fn main!() [
-    packet:8 = 10;
-    p = packet;
-    a = p;
-    b = p;
-    ret a + b;
+    raw_p = mmap!(0, 4096, 3, 34, -1, 0);
+    if (raw_p < 1) [
+        ret 1;
+    ]
+    raw [
+        packet:8@ = raw_p;
+    ]
+    p = packet~;
+    a = p~;
+    b = p~;
+    ret a@[0] + b@[0];
 ]

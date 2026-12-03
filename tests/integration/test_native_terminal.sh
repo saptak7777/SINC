@@ -2,8 +2,8 @@
 set -euo pipefail
 
 ROOT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
-DEFAULT_SINC="$ROOT_DIR/bin/sinc.elf"
-[ -x "$DEFAULT_SINC" ] || DEFAULT_SINC="$ROOT_DIR/sinc.elf"
+DEFAULT_SINC="$ROOT_DIR/bin/sinc"
+[ -x "$DEFAULT_SINC" ] || DEFAULT_SINC="$ROOT_DIR/bin/sinc.elf"
 SINC=${SINC_COMPILER:-"$DEFAULT_SINC"}
 
 DEFAULT_PACKAGER="$ROOT_DIR/bin/packager_bin"
@@ -52,6 +52,7 @@ fn main!(argc, argv_ptr) [
     if ((rows != 24) | (cols != 80)) [ sys_exit!(11); ]
 
     sys_exit!(42);
+    ret 0;
 ]
 EOF
 
@@ -89,6 +90,7 @@ fn main!(argc, argv_ptr) [
 
     steel_tty_cooked!(saved_buf);
     sys_exit!(key);
+    ret 0;
 ]
 EOF
 
@@ -127,6 +129,7 @@ fn main!(argc, argv_ptr) [
     if (steel_tty_cooked!(saved_buf) != 0) [ sys_exit!(32); ]
 
     sys_exit!(77);
+    ret 0;
 ]
 EOF
 

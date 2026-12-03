@@ -18,7 +18,7 @@ fn slice_new!(arena, raw_ptr, len) [
     ret slice;
 ]
 
-fn slice_eq(a, b) [
+fn slice_eq!(a, b) [
     // 1. Fast Path: compare lengths
     len_a = a.SLICE_LEN;
     len_b = b.SLICE_LEN;

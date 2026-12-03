@@ -226,7 +226,7 @@ In SINC:
 
 ### The Philosophy: Direct Hardware Simplicity
 1. **Direct Machine Code Emission**:
-   By emitting x86-64 machine code directly without external dependencies, the entire SINC compiler is **~71 Kilobytes** and compiles itself in **~4 milliseconds** (~4 to 5.5 ms wall-clock / ~3.4 ms CPU user time).
+   By emitting x86-64 machine code directly without external dependencies, the entire SINC compiler is **`~75 KB`** (`3,705` LOC in `sinc/`) and compiles itself in **~4 milliseconds** (~4 to 5.5 ms wall-clock / ~3.4 ms CPU user time).
 2. **Hardware SIB Optimization**:
    x86-64 features native Scale-Index-Base (SIB) memory addressing (`[base + index * 8 + disp]`), executing SINC array indexing in **1 physical clock cycle**. ARM requires multiple instructions to achieve the same result.
 3. **Strong Total Store Ordering (TSO)**:

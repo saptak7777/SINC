@@ -1,0 +1,12 @@
+// COMPILE_ERROR: 14
+// Test: raw [ ... ] block is banned inside pure fn (missing !)
+fn bad_pure(p) [
+    raw [
+        buf:8@ = p;
+    ]
+    ret 0;
+]
+
+fn main() [
+    ret 0;
+]

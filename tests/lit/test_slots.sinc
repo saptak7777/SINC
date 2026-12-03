@@ -51,16 +51,16 @@ fn main!(argc, argv_ptr) [
             sys_exit!(13);
         ]
 
-        if (slot_is_occupied(table, 0) == 0) [
+        if (slot_is_occupied!(table, 0) == 0) [
             sys_exit!(14);
         ]
-        if (slot_get_hash(table, 0) != 1001) [
+        if (slot_get_hash!(table, 0) != 1001) [
             sys_exit!(15);
         ]
-        if (slot_find_by_hash(table, 1001) != 0) [
+        if (slot_find_by_hash!(table, 1001) != 0) [
             sys_exit!(16);
         ]
-        if (slot_find_free(table) != 1) [
+        if (slot_find_free!(table) != 1) [
             sys_exit!(17);
         ]
 
@@ -91,7 +91,7 @@ fn main!(argc, argv_ptr) [
             sys_exit!(22);
         ]
 
-        if (slot_get_hash(table, 1) != 2002) [
+        if (slot_get_hash!(table, 1) != 2002) [
             sys_exit!(23);
         ]
 
@@ -162,5 +162,6 @@ fn main!(argc, argv_ptr) [
     ]
 
     sys_exit!(99);
+    ret 0;
 ]
 

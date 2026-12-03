@@ -22,6 +22,7 @@
 - [Chapter 11: The steel_mem and steel_string Engines](ch11_steel_mem.md)
 - [Chapter 12: The steel_sys Engine](ch12_steel_sys.md)
 - [Chapter 13: The steel_net Engine](ch13_steel_net.md)
+- [Chapter 17: MTLC Multicore Execution](ch17_mtlc_multicore.md)
 
 ## Part V: Tooling & Telemetry
 - [Chapter 14: HOUND — Runtime Telemetry](ch14_hound_telemetry.md)

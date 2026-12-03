@@ -1,0 +1,18 @@
+// COMPILE_ERROR: 15
+// Test R3b: Callsite argument violating callee :N bound is rejected
+extern fn mmap!();
+
+fn get_elem!(arr:4@, idx:4) [
+    ret arr@[idx];
+]
+
+fn main!() [
+    raw_p = mmap!(0, 4096, 3, 34, -1, 0);
+    if (raw_p < 1) [
+        ret 1;
+    ]
+    raw [
+        arr:4@ = raw_p;
+    ]
+    ret get_elem!(arr, 1000000);
+]

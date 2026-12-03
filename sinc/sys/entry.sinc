@@ -17,7 +17,7 @@ fn compile_core!(src_buf, buf_bytes, arena) [
         sys_exit!(20);
     ]
 
-    ctx = arena_alloc_words!(arena, 20);
+    ctx = arena_alloc_words!(arena, 21);
     ctx@[0] = arena;
 
     sym_table = arena_alloc_words!(arena, 16384);
@@ -47,7 +47,7 @@ fn compile_core!(src_buf, buf_bytes, arena) [
     ctx@[14] = arena_init!(arena_alloc_words!(arena, 131072), 1048576);
     ctx@[15] = arena_alloc_words!(arena, 65536);
     ctx@[16] = arena_alloc_words!(arena, 8192);
-    ctx@[19] = global_scratch_tape;
+    ctx@[17] = global_scratch_tape;
 
     parser_advance!(ctx);
 
@@ -89,7 +89,7 @@ fn compile_core!(src_buf, buf_bytes, arena) [
     ]
 
     last_func = ft@[(fc - 1)];
-    safe_header = emit_safe_payload!(code_len, last_func@[10], arena);
+    safe_header = emit_safe_payload!(code_len, last_func, arena);
 
     res = arena_alloc_words!(arena, 3);
     res@[0] = code_buffer;

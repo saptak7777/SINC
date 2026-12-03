@@ -19,7 +19,7 @@ def find_bin(name):
         return bin_path
     return os.path.join(ROOT_DIR, name)
 
-SINC_BIN = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 and not sys.argv[1].startswith("--") else find_bin("sinc.elf")
+SINC_BIN = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 and not sys.argv[1].startswith("--") else (find_bin("sinc") if os.path.isfile(find_bin("sinc")) else find_bin("sinc.elf"))
 PACKAGER_BIN = os.path.abspath(sys.argv[2]) if len(sys.argv) > 2 and not sys.argv[2].startswith("--") else find_bin("packager_bin")
 PACKAGER_O = find_bin("packager_o")
 

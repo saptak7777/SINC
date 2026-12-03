@@ -1,0 +1,17 @@
+// EXPECT: 7
+// Test R2b: Null-guarded raw pointer is never speculatively dereferenced by ERLS
+fn make_maybe_null(x) [
+    if (x > 100) [
+        ret 4096;
+    ]
+    ret 0;
+]
+
+fn main!() [
+    buf = make_maybe_null(1);
+    res = 7;
+    if (buf != 0) [
+        res = buf@[0];
+    ]
+    ret res;
+]

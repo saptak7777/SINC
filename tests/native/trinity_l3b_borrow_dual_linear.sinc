@@ -1,0 +1,19 @@
+// COMPILE_ERROR: 8
+// Test L3b: Aliasing the same handle across multiple call arguments is rejected
+extern fn mmap!();
+
+fn add_pair!(a:8@, b:8@) [
+    ret a@[0] + b@[0];
+]
+
+fn main!() [
+    raw_p = mmap!(0, 4096, 3, 34, -1, 0);
+    if (raw_p < 1) [
+        ret 1;
+    ]
+    raw [
+        a:8@ = raw_p;
+    ]
+    a@[0] = 5;
+    ret add_pair!(a, a);
+]

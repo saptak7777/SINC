@@ -1,0 +1,16 @@
+// EXPECT: 42
+// REQUIRE_INSN: zmm
+// Test: Two sequential vectorized reduction loops accumulating into the same acc
+fn main() [
+    acc = 7;
+    loop (i:16 = 0 .. 16) [
+        acc = acc + i * 3 + 1;
+    ]
+    loop (j:24 = 0 .. 24) [
+        acc = acc + (j & 3) + 2;
+    ]
+    if (acc != 467) [
+        ret 1;
+    ]
+    ret 42;
+]

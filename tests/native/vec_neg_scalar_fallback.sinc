@@ -1,0 +1,16 @@
+// EXPECT: 42
+// Regression (Bug A): Unary NEG inside vector-candidate loop must fall back safely to scalar
+extern fn mmap!();
+
+fn main!() [
+    a = mmap!(0, 4096, 3, 34, -1, 0);
+    loop (i:16 = 0 .. 16) [
+        t = i + 1;
+        a@[i] = -t;
+    ]
+    if ((a@[0] != -1) | (a@[1] != -2) | (a@[15] != -16)) [
+        ret (0 - a@[1]) & 255;
+    ]
+    ret 42;
+]
+
