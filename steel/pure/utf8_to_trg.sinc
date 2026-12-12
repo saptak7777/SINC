@@ -4,22 +4,22 @@
 // ==========================================
 
 fn trg_init_lut!(lut) [
-    loop (i:300 = 0 .. 256) [
+    loop i:300 = 0 .. 256 [
         lut@[i] = 0 - 1;
     ]
 
     // Script 1: English 'A'..'Z' (65..90) -> 0..25
-    loop (c:100 = 65 .. 91) [
+    loop c:100 = 65 .. 91 [
         lut@[c] = c - 65;
     ]
 
     // Script 1: English 'a'..'z' (97..122) -> 26..51
-    loop (c:130 = 97 .. 123) [
+    loop c:130 = 97 .. 123 [
         lut@[c] = (c - 97) + 26;
     ]
 
     // Script 1: Digits '0'..'9' (48..57) -> 52..61
-    loop (c:60 = 48 .. 58) [
+    loop c:60 = 48 .. 58 [
         lut@[c] = (c - 48) + 52;
     ]
 
@@ -80,12 +80,12 @@ fn utf8_to_trg_buf!(src_buf, src_len, out_buf, lut) [
     // 2. Encode Payload into Cache Line 1 (out_buf + 64)
     payload = out_buf + 64;
     in_comment = 0;
-    loop (i:10000000 = 0 .. src_len) [
-        b = src_buf@[i * 1];
+    loop i:10000000 = 0 .. src_len [
+        b = src_buf@1[i];
         if (in_comment == 0) [
             if (b == 47) [
                 if ((i + 1) < src_len) [
-                    nb = src_buf@[(i + 1) * 1];
+                    nb = src_buf@1[i + 1];
                     if (nb == 47) [
                         in_comment = 1;
                     ]
@@ -102,7 +102,7 @@ fn utf8_to_trg_buf!(src_buf, src_len, out_buf, lut) [
             ] else [
                 if (b == 42) [
                     if ((i + 1) < src_len) [
-                        nb = src_buf@[(i + 1) * 1];
+                        nb = src_buf@1[i + 1];
                         if (nb == 47) [
                             in_comment = 3;
                         ]
@@ -122,7 +122,7 @@ fn utf8_to_trg_buf!(src_buf, src_len, out_buf, lut) [
                 ]
             ]
         ]
-        payload@[i * 1] = tb;
+        payload@1[i] = tb;
         if (in_comment == 3) [
             if (b == 47) [
                 in_comment = 0;
@@ -131,8 +131,8 @@ fn utf8_to_trg_buf!(src_buf, src_len, out_buf, lut) [
     ]
 
     // 3. Zero-Pad 8 Trailing Bytes (SWAR Over-Read Safety at EOF)
-    loop (pad:8 = 0 .. 8) [
-        payload@[(src_len + pad) * 1] = 0;
+    loop pad:8 = 0 .. 8 [
+        payload@1[src_len + pad] = 0;
     ]
 
     ret 64 + src_len;

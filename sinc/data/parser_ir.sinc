@@ -12,7 +12,6 @@ const EFFECT_EXTERNAL  = 4;
 const FLAG_SAFE_SPEC       = 72057594037927936;
 const FLAG_LINEAR_NO_ALIAS = 288230376151711744;
 const META_HANDLE          = 1152921504606846976;
-const META_LINEAR          = 2305843009213693952;
 const META_BOUNDED         = 4611686018427387904;
 
 const ROLE_VEC_8LANE   = 1;
@@ -52,23 +51,23 @@ fn ir_emit_raw!(ctx, op_meta, aux, dst, src1, src2, imm, range) [
     tape_ptr@[(idx0 + 2)] = imm;
     tape_ptr@[(idx0 + 3)] = range;
     if ((op == 10) | (op == 11)) [
-        ctx@[7] = ctx@[7] | 1;
+        ctx@[7] = ctx@[7] | (1 << 24);
     ]
     if (op == 3) [
-        ctx@[7] = ctx@[7] | 2;
+        ctx@[7] = ctx@[7] | (1 << 25);
     ]
     if ((op == 2) | (op == 3) | (op == 7)) [
         op_eff = (op_meta >> 48) & 255;
-        if (op_eff > ((ctx@[7] >> 2) & 255)) [
-            ctx@[7] = (ctx@[7] & 523267) | (op_eff << 2);
+        if (op_eff > (ctx@[7] & 255)) [
+            ctx@[7] = (ctx@[7] & -256) | op_eff;
         ]
         if ((op == 2) | (op == 7)) [
             orig = ctx@[17]@[src1] & 255;
             if ((orig == 0) | (((op_meta >> 58) & 1) == 0)) [
-                ctx@[7] = ctx@[7] | 1024;
+                ctx@[7] = ctx@[7] | 256;
             ]
             if (op == 7) [
-                ctx@[7] = ctx@[7] | (orig << 11);
+                ctx@[7] = ctx@[7] | (orig << 16);
             ]
         ]
     ]

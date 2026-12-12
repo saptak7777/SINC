@@ -9,9 +9,7 @@ fn test_negative_index_rejected!() [
     if (raw_p < 1) [
         ret 1;
     ]
-    raw [
-        buf:10@ = raw_p;
-    ]
+        buf:10@ = raw_p~;
     neg = -1;
     ret buf@[neg];
 ]

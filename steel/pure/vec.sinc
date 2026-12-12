@@ -42,7 +42,7 @@ fn vec_push!(arena, vec, value) [
     if (!(len < cap)) [
         new_cap = cap * 2;
         new_data = arena_alloc_words!(arena, new_cap);
-        loop (i:10000000 = 0 .. len) [
+        loop i:10000000 = 0 .. len [
             new_data@[i] = data@[i];
         ]
         vec.VEC_DATA = new_data;

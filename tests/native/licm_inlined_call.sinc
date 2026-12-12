@@ -8,7 +8,7 @@ fn main() [
     a = 4;
     b = 8;
     sum = 0;
-    loop (i:10 = 0 .. 10) [
+    loop i:10 = 0 .. 10 [
         // pure_poly(a, b) is inlined by ir_inline! then hoisted by ir_loops!
         p = pure_poly(a, b);
         sum = sum + p + i;

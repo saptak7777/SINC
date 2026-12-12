@@ -77,7 +77,7 @@ fn emit_legacy_thunk_table!(buf, base_word) [
 
 
 fn emit_reverse_thunk_table!(buf, base_word) [
-    loop (t_idx:92 = 0 .. 92) [
+    loop t_idx:92 = 0 .. 92 [
         buf@[(base_word + t_idx)] = 0;
     ]
 

@@ -5,15 +5,15 @@
 
 fn lit_hash_triad_folder!(root_ptr, root_len, sub_word, sub_len, arena) [
     dir_path = arena_alloc_words!(arena, 40);
-    loop (k = 0 .. root_len) [
-        dir_path@[k * 1] = root_ptr@[k * 1];
+    loop k = 0 .. root_len [
+        dir_path@1[k] = root_ptr@1[k];
     ]
-    dir_path@[root_len * 1] = 47;
-    loop (k = 0 .. sub_len) [
-        dir_path@[(root_len + 1 + k) * 1] = (sub_word >> (k * 8)) & 255;
+    dir_path@1[root_len] = 47;
+    loop k = 0 .. sub_len [
+        dir_path@1[root_len + 1 + k] = (sub_word >> (k * 8)) & 255;
     ]
     dir_len = root_len + 1 + sub_len;
-    dir_path@[dir_len * 1] = 0;
+    dir_path@1[dir_len] = 0;
 
     fd = sys_open_read!(dir_path);
     if (fd < 0) [
@@ -27,19 +27,19 @@ fn lit_hash_triad_folder!(root_ptr, root_len, sub_word, sub_len, arena) [
         ret 0;
     ]
 
-    dir_path@[dir_len * 1] = 47;
+    dir_path@1[dir_len] = 47;
     file_path = arena_alloc_words!(arena, 64);
-    loop (k = 0 .. (dir_len + 1)) [
-        file_path@[k * 1] = dir_path@[k * 1];
+    loop k = 0 .. (dir_len + 1) [
+        file_path@1[k] = dir_path@1[k];
     ]
 
     file_buf = arena_alloc_words!(arena, 131072);
     dir_acc = 0;
     pos = 0;
 
-    loop (step = 0 .. 500) [
+    loop step = 0 .. 500 [
         if (pos < nbytes) [
-            reclen = dir_buf@[(pos + 16) * 1] | (dir_buf@[(pos + 17) * 1] << 8);
+            reclen = dir_buf@1[pos + 16] | (dir_buf@1[pos + 17] << 8);
             if ((reclen < 24) | ((pos + reclen) > nbytes)) [
                 ret dir_acc;
             ]
@@ -47,9 +47,9 @@ fn lit_hash_triad_folder!(root_ptr, root_len, sub_word, sub_len, arena) [
             name_ptr = dir_buf + pos + 19;
             name_len = 0;
             finding_len = 1;
-            loop (nk = 0 .. 256) [
+            loop nk = 0 .. 256 [
                 if (finding_len != 0) [
-                    nc = name_ptr@[nk * 1];
+                    nc = name_ptr@1[nk];
                     if (nc == 0) [
                         name_len = nk;
                         finding_len = 0;
@@ -59,10 +59,10 @@ fn lit_hash_triad_folder!(root_ptr, root_len, sub_word, sub_len, arena) [
 
             if (name_len > 4) [
                 is_trg = 0;
-                if (name_ptr@[(name_len - 4) * 1] == 46) [
-                    if (name_ptr@[(name_len - 3) * 1] == 116) [
-                        if (name_ptr@[(name_len - 2) * 1] == 114) [
-                            if (name_ptr@[(name_len - 1) * 1] == 103) [
+                if (name_ptr@1[name_len - 4] == 46) [
+                    if (name_ptr@1[name_len - 3] == 116) [
+                        if (name_ptr@1[name_len - 2] == 114) [
+                            if (name_ptr@1[name_len - 1] == 103) [
                                 is_trg = 1;
                             ]
                         ]
@@ -70,10 +70,10 @@ fn lit_hash_triad_folder!(root_ptr, root_len, sub_word, sub_len, arena) [
                 ]
 
                 if (is_trg == 1) [
-                    loop (ck = 0 .. name_len) [
-                        file_path@[(dir_len + 1 + ck) * 1] = name_ptr@[ck * 1];
+                    loop ck = 0 .. name_len [
+                        file_path@1[dir_len + 1 + ck] = name_ptr@1[ck];
                     ]
-                    file_path@[(dir_len + 1 + name_len) * 1] = 0;
+                    file_path@1[dir_len + 1 + name_len] = 0;
 
                     ffd = sys_open_read!(file_path);
                     if (ffd > -1) [

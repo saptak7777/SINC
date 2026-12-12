@@ -36,9 +36,9 @@ fn slim_audit_statements!(arena, src_tape, tape_len, diag_buf, sym_reg) [
     last_zero_line   = 0;
 
     i = 0;
-    loop (step:10000000 = 0 .. tape_len) [
+    loop step:10000000 = 0 .. tape_len [
         if (i < tape_len) [
-            ch = src_tape@[i * 1];
+            ch = src_tape@1[i];
             if (ch == 10) [
                 curr_line = curr_line + 1;
             ]
@@ -55,13 +55,13 @@ fn slim_audit_statements!(arena, src_tape, tape_len, diag_buf, sym_reg) [
             is_comment = 0;
             // Skip comments
             if ((ch == 47) & ((i + 1) < tape_len)) [
-                if (src_tape@[(i + 1) * 1] == 47) [
+                if (src_tape@1[i + 1] == 47) [
                     is_comment = 1;
                     sc_active = 1;
-                    loop (sc:1000000 = 0 .. tape_len) [
+                    loop sc:1000000 = 0 .. tape_len [
                         if (sc_active == 1) [
                             if (i < tape_len) [
-                                if (src_tape@[i * 1] == 10) [
+                                if (src_tape@1[i] == 10) [
                                     curr_line = curr_line + 1;
                                     sc_active = 0;
                                 ] else [
@@ -83,7 +83,7 @@ fn slim_audit_statements!(arena, src_tape, tape_len, diag_buf, sym_reg) [
                 ]
                 if (ch == 45) [
                     if ((i + 1) < tape_len) [
-                        if (src_tape@[(i + 1) * 1] != 62) [
+                        if (src_tape@1[i + 1] != 62) [
                             is_op = 1;
                         ]
                     ] else [
@@ -92,7 +92,7 @@ fn slim_audit_statements!(arena, src_tape, tape_len, diag_buf, sym_reg) [
                 ]
                 if (ch == 47) [
                     if ((i + 1) < tape_len) [
-                        if (src_tape@[(i + 1) * 1] != 47) [
+                        if (src_tape@1[i + 1] != 47) [
                             is_op = 1;
                         ]
                     ] else [
@@ -101,7 +101,7 @@ fn slim_audit_statements!(arena, src_tape, tape_len, diag_buf, sym_reg) [
                 ]
                 if (ch == 60) [
                     if ((i + 1) < tape_len) [
-                        next_c = src_tape@[(i + 1) * 1];
+                        next_c = src_tape@1[i + 1];
                         if (next_c == 60) [
                             i = i + 1;
                         ] else [
@@ -115,7 +115,7 @@ fn slim_audit_statements!(arena, src_tape, tape_len, diag_buf, sym_reg) [
                 ]
                 if (ch == 62) [
                     if ((i + 1) < tape_len) [
-                        next_c = src_tape@[(i + 1) * 1];
+                        next_c = src_tape@1[i + 1];
                         if (next_c == 62) [
                             i = i + 1;
                         ] else [
@@ -165,7 +165,7 @@ fn slim_audit_statements!(arena, src_tape, tape_len, diag_buf, sym_reg) [
             // Check for [TAG: RAWDATA]: '==' or '!=' followed by literal 65535, 4294967295, -1, or > 255
             is_cmp = 0;
             if (((ch == 61) | (ch == 33)) & ((i + 1) < tape_len)) [
-                if (src_tape@[(i + 1) * 1] == 61) [
+                if (src_tape@1[i + 1] == 61) [
                     is_cmp = 1;
                 ]
             ]
@@ -173,10 +173,10 @@ fn slim_audit_statements!(arena, src_tape, tape_len, diag_buf, sym_reg) [
             if (is_cmp == 1) [
                 rpos = i + 2;
                 rsp = 1;
-                loop (rs:8 = 0 .. 8) [
+                loop rs:8 = 0 .. 8 [
                     if (rsp == 1) [
                         if (rpos < tape_len) [
-                            if (src_tape@[rpos * 1] == 32) [
+                            if (src_tape@1[rpos] == 32) [
                                 rpos = rpos + 1;
                             ] else [
                                 rsp = 0;
@@ -187,17 +187,17 @@ fn slim_audit_statements!(arena, src_tape, tape_len, diag_buf, sym_reg) [
 
                 num_val = 0;
                 is_neg  = 0;
-                if ((rpos < tape_len) & (src_tape@[rpos * 1] == 45)) [
+                if ((rpos < tape_len) & (src_tape@1[rpos] == 45)) [
                     is_neg = 1;
                     rpos = rpos + 1;
                 ]
 
                 num_len = 0;
                 nd = 1;
-                loop (nl:12 = 0 .. 12) [
+                loop nl:12 = 0 .. 12 [
                     if (nd == 1) [
                         if ((rpos + nl) < tape_len) [
-                            dc = src_tape@[(rpos + nl) * 1];
+                            dc = src_tape@1[rpos + nl];
                             if ((!(dc < 48)) & (dc < 58)) [
                                 num_val = (num_val * 10) + (dc - 48);
                                 num_len = num_len + 1;
@@ -228,9 +228,9 @@ fn slim_audit_statements!(arena, src_tape, tape_len, diag_buf, sym_reg) [
                     if (i > 0) [
                         lpos = i - 1;
                         lsp = 1;
-                        loop (ls:8 = 0 .. 8) [
+                        loop ls:8 = 0 .. 8 [
                             if (lsp == 1) [
-                                if (src_tape@[lpos * 1] == 32) [
+                                if (src_tape@1[lpos] == 32) [
                                     if (lpos > 0) [
                                         lpos = lpos - 1;
                                     ] else [
@@ -242,15 +242,15 @@ fn slim_audit_statements!(arena, src_tape, tape_len, diag_buf, sym_reg) [
                             ]
                         ]
 
-                        lc = src_tape@[lpos * 1];
+                        lc = src_tape@1[lpos];
                         if ((!(lc < 48)) & (lc < 58)) [
                             l_end = lpos;
                             l_start = lpos;
                             lw = 1;
-                            loop (lwd:12 = 0 .. 12) [
+                            loop lwd:12 = 0 .. 12 [
                                 if (lw == 1) [
                                     if (l_start > 0) [
-                                        pc = src_tape@[(l_start - 1) * 1];
+                                        pc = src_tape@1[l_start - 1];
                                         if ((!(pc < 48)) & (pc < 58)) [
                                             l_start = l_start - 1;
                                         ] else [
@@ -265,11 +265,11 @@ fn slim_audit_statements!(arena, src_tape, tape_len, diag_buf, sym_reg) [
                             is_ident = 0;
                             l_neg = 0;
                             if (l_start > 0) [
-                                bc = src_tape@[(l_start - 1) * 1];
+                                bc = src_tape@1[l_start - 1];
                                 if (bc == 45) [
                                     l_neg = 1;
                                     if (l_start > 1) [
-                                        bbc = src_tape@[(l_start - 2) * 1];
+                                        bbc = src_tape@1[l_start - 2];
                                         if (slim_is_ident_char(bbc) == 1) [
                                             is_ident = 1;
                                         ]
@@ -283,10 +283,10 @@ fn slim_audit_statements!(arena, src_tape, tape_len, diag_buf, sym_reg) [
 
                             if (is_ident == 0) [
                                 lnum_val = 0;
-                                loop (pk:12 = 0 .. 12) [
+                                loop pk:12 = 0 .. 12 [
                                     idx = l_start + pk;
                                     if (!(idx > l_end)) [
-                                        dc = src_tape@[idx * 1];
+                                        dc = src_tape@1[idx];
                                         lnum_val = (lnum_val * 10) + (dc - 48);
                                     ]
                                 ]
@@ -319,10 +319,10 @@ fn slim_audit_statements!(arena, src_tape, tape_len, diag_buf, sym_reg) [
                 id_ptr = src_tape + i;
                 id_len = 0;
                 ida = 1;
-                loop (idl:128 = 0 .. 128) [
+                loop idl:128 = 0 .. 128 [
                     if (ida == 1) [
                         if ((i + idl) < tape_len) [
-                            idc = src_tape@[(i + idl) * 1];
+                            idc = src_tape@1[i + idl];
                             if (slim_is_ident_char(idc) == 1) [
                                 id_len = id_len + 1;
                             ] else [
@@ -335,7 +335,7 @@ fn slim_audit_statements!(arena, src_tape, tape_len, diag_buf, sym_reg) [
                 // Check if preceded by 'fn '
                 is_decl = 0;
                 if (i > 2) [
-                    if ((src_tape@[(i - 3) * 1] == 102) & (src_tape@[(i - 2) * 1] == 110) & (src_tape@[(i - 1) * 1] == 32)) [
+                    if ((src_tape@1[i - 3] == 102) & (src_tape@1[i - 2] == 110) & (src_tape@1[i - 1] == 32)) [
                         is_decl = 1;
                     ]
                 ]
@@ -344,11 +344,11 @@ fn slim_audit_statements!(arena, src_tape, tape_len, diag_buf, sym_reg) [
                 after_id = i + id_len;
                 is_call = 0;
                 if (after_id < tape_len) [
-                    if (src_tape@[after_id * 1] == 40) [
+                    if (src_tape@1[after_id] == 40) [
                         is_call = 1;
                     ]
-                    if ((src_tape@[after_id * 1] == 33) & ((after_id + 1) < tape_len)) [
-                        if (src_tape@[(after_id + 1) * 1] == 40) [
+                    if ((src_tape@1[after_id] == 33) & ((after_id + 1) < tape_len)) [
+                        if (src_tape@1[after_id + 1] == 40) [
                             is_call = 1;
                         ]
                     ]
@@ -356,7 +356,7 @@ fn slim_audit_statements!(arena, src_tape, tape_len, diag_buf, sym_reg) [
 
                 if ((is_call == 1) & (is_decl == 0)) [
                     if (func_count > 0) [
-                        loop (fi:2048 = 0 .. func_count) [
+                        loop fi:2048 = 0 .. func_count [
                             foff = fi * FUNC_REC_WORDS;
                             f_ptr = func_table@[(foff + FUNC_REC_PTR)];
                             f_len = func_table@[(foff + FUNC_REC_LEN)];
@@ -372,10 +372,10 @@ fn slim_audit_statements!(arena, src_tape, tape_len, diag_buf, sym_reg) [
                 if (slim_is_ident_start(ch) == 1) [
                     apos = i + id_len;
                     spa = 1;
-                    loop (sp:32 = 0 .. 32) [
+                    loop sp:32 = 0 .. 32 [
                         if (spa == 1) [
                             if (apos < tape_len) [
-                                if (src_tape@[apos * 1] == 32) [
+                                if (src_tape@1[apos] == 32) [
                                     apos = apos + 1;
                                 ] else [
                                     spa = 0;
@@ -386,9 +386,9 @@ fn slim_audit_statements!(arena, src_tape, tape_len, diag_buf, sym_reg) [
 
                     is_assign = 0;
                     if (apos < tape_len) [
-                        if (src_tape@[apos * 1] == 61) [
+                        if (src_tape@1[apos] == 61) [
                             if ((apos + 1) < tape_len) [
-                                if (src_tape@[(apos + 1) * 1] != 61) [
+                                if (src_tape@1[apos + 1] != 61) [
                                     is_assign = 1;
                                 ]
                             ]
@@ -399,10 +399,10 @@ fn slim_audit_statements!(arena, src_tape, tape_len, diag_buf, sym_reg) [
                         // Check for [FOSSIL]: x = x;
                         rhs_pos = apos + 1;
                         rspa = 1;
-                        loop (rsp:32 = 0 .. 32) [
+                        loop rsp:32 = 0 .. 32 [
                             if (rspa == 1) [
                                 if (rhs_pos < tape_len) [
-                                    if (src_tape@[rhs_pos * 1] == 32) [
+                                    if (src_tape@1[rhs_pos] == 32) [
                                         rhs_pos = rhs_pos + 1;
                                     ] else [
                                         rspa = 0;
@@ -413,10 +413,10 @@ fn slim_audit_statements!(arena, src_tape, tape_len, diag_buf, sym_reg) [
 
                         rhs_len = 0;
                         ra = 1;
-                        loop (rl:128 = 0 .. 128) [
+                        loop rl:128 = 0 .. 128 [
                             if (ra == 1) [
                                 if ((rhs_pos + rl) < tape_len) [
-                                    rc = src_tape@[(rhs_pos + rl) * 1];
+                                    rc = src_tape@1[rhs_pos + rl];
                                     if (slim_is_ident_char(rc) == 1) [
                                         rhs_len = rhs_len + 1;
                                     ] else [
@@ -429,10 +429,10 @@ fn slim_audit_statements!(arena, src_tape, tape_len, diag_buf, sym_reg) [
                         if (rhs_len > 0) [
                             after_rhs = rhs_pos + rhs_len;
                             arsa = 1;
-                            loop (asp:16 = 0 .. 16) [
+                            loop asp:16 = 0 .. 16 [
                                 if (arsa == 1) [
                                     if (after_rhs < tape_len) [
-                                        if (src_tape@[after_rhs * 1] == 32) [
+                                        if (src_tape@1[after_rhs] == 32) [
                                             after_rhs = after_rhs + 1;
                                         ] else [
                                             arsa = 0;
@@ -442,7 +442,7 @@ fn slim_audit_statements!(arena, src_tape, tape_len, diag_buf, sym_reg) [
                             ]
 
                             if (after_rhs < tape_len) [
-                                if (src_tape@[after_rhs * 1] == 59) [
+                                if (src_tape@1[after_rhs] == 59) [
                                     rhs_ptr = src_tape + rhs_pos;
                                     if (slim_names_match!(id_ptr, id_len, rhs_ptr, rhs_len) == 1) [
                                         diag_buf@[452] = curr_file;
@@ -455,7 +455,7 @@ fn slim_audit_statements!(arena, src_tape, tape_len, diag_buf, sym_reg) [
 
                         // Check for [SPLINTER]: x = 0;
                         if ((apos + 3) < tape_len) [
-                            if ((src_tape@[(apos + 0) * 1] == 61) & (src_tape@[(apos + 1) * 1] == 32) & (src_tape@[(apos + 2) * 1] == 48) & (src_tape@[(apos + 3) * 1] == 59)) [
+                            if ((src_tape@1[apos + 0] == 61) & (src_tape@1[apos + 1] == 32) & (src_tape@1[apos + 2] == 48) & (src_tape@1[apos + 3] == 59)) [
                                 if ((last_zero_len > 0) & ((curr_line - last_zero_line) < 2)) [
                                     is_same = slim_names_match!(id_ptr, id_len, last_zero_ptr, last_zero_len);
                                     if (is_same == 0) [
@@ -508,9 +508,9 @@ fn slim_audit_wrappers!(arena, src_tape, tape_len, diag_buf, sym_reg) [
 
     root_depth = 0;
     i = 0;
-    loop (step:10000000 = 0 .. tape_len) [
+    loop step:10000000 = 0 .. tape_len [
         if (i < tape_len) [
-            ch = src_tape@[i * 1];
+            ch = src_tape@1[i];
             if (ch == 10) [
                 curr_line = curr_line + 1;
             ]
@@ -526,12 +526,12 @@ fn slim_audit_wrappers!(arena, src_tape, tape_len, diag_buf, sym_reg) [
 
             // Skip comments
             if ((ch == 47) & ((i + 1) < tape_len)) [
-                if (src_tape@[(i + 1) * 1] == 47) [
+                if (src_tape@1[i + 1] == 47) [
                     sc_active = 1;
-                    loop (sc:1000000 = 0 .. tape_len) [
+                    loop sc:1000000 = 0 .. tape_len [
                         if (sc_active == 1) [
                             if (i < tape_len) [
-                                if (src_tape@[i * 1] == 10) [
+                                if (src_tape@1[i] == 10) [
                                     curr_line = curr_line + 1;
                                     sc_active = 0;
                                 ] else [
@@ -555,10 +555,10 @@ fn slim_audit_wrappers!(arena, src_tape, tape_len, diag_buf, sym_reg) [
             // Detect 'fn ' at root depth
             if ((root_depth == 0) & (ch == 102)) [
                 if ((i + 2) < tape_len) [
-                    if ((src_tape@[(i + 1) * 1] == 110) & (src_tape@[(i + 2) * 1] == 32)) [
+                    if ((src_tape@1[i + 1] == 110) & (src_tape@1[i + 2] == 32)) [
                         is_fn_bnd = 1;
                         if (i > 0) [
-                            if (slim_is_ident_char(src_tape@[(i - 1) * 1]) == 1) [
+                            if (slim_is_ident_char(src_tape@1[i - 1]) == 1) [
                                 is_fn_bnd = 0;
                             ]
                         ]
@@ -568,10 +568,10 @@ fn slim_audit_wrappers!(arena, src_tape, tape_len, diag_buf, sym_reg) [
                             is_extern_decl = 0;
                             bk = i - 1;
                             bk_active = 1;
-                            loop (bkl:64 = 0 .. 64) [
+                            loop bkl:64 = 0 .. 64 [
                                 if (bk_active == 1) [
                                     if (bk > 0) [
-                                        bkc = src_tape@[bk * 1];
+                                        bkc = src_tape@1[bk];
                                         if ((bkc == 32) | (bkc == 9) | (bkc == 10) | (bkc == 13)) [
                                             bk = bk - 1;
                                         ] else [
@@ -583,7 +583,7 @@ fn slim_audit_wrappers!(arena, src_tape, tape_len, diag_buf, sym_reg) [
                                 ]
                             ]
                             if (bk > 4) [
-                                if ((src_tape@[(bk - 5) * 1] == 101) & (src_tape@[(bk - 4) * 1] == 120) & (src_tape@[(bk - 3) * 1] == 116) & (src_tape@[(bk - 2) * 1] == 101) & (src_tape@[(bk - 1) * 1] == 114) & (src_tape@[bk * 1] == 110)) [
+                                if ((src_tape@1[bk - 5] == 101) & (src_tape@1[bk - 4] == 120) & (src_tape@1[bk - 3] == 116) & (src_tape@1[bk - 2] == 101) & (src_tape@1[bk - 1] == 114) & (src_tape@1[bk] == 110)) [
                                     is_extern_decl = 1;
                                 ]
                             ]
@@ -594,10 +594,10 @@ fn slim_audit_wrappers!(arena, src_tape, tape_len, diag_buf, sym_reg) [
 
                                 // Skip spaces
                                 sp_act = 1;
-                                loop (spl:64 = 0 .. 64) [
+                                loop spl:64 = 0 .. 64 [
                                     if (sp_act == 1) [
                                         if (pos < tape_len) [
-                                            spc = src_tape@[pos * 1];
+                                            spc = src_tape@1[pos];
                                             if ((spc == 32) | (spc == 9) | (spc == 10) | (spc == 13)) [
                                                 if (spc == 10) [
                                                     curr_line = curr_line + 1;
@@ -614,10 +614,10 @@ fn slim_audit_wrappers!(arena, src_tape, tape_len, diag_buf, sym_reg) [
                                 fn_name_ptr = src_tape + pos;
                                 fn_name_len = 0;
                                 fn_act = 1;
-                                loop (fnl:128 = 0 .. 128) [
+                                loop fnl:128 = 0 .. 128 [
                                     if (fn_act == 1) [
                                         if (pos < tape_len) [
-                                            if (slim_is_ident_char(src_tape@[pos * 1]) == 1) [
+                                            if (slim_is_ident_char(src_tape@1[pos]) == 1) [
                                                 fn_name_len = fn_name_len + 1;
                                                 pos = pos + 1;
                                             ] else [
@@ -631,13 +631,13 @@ fn slim_audit_wrappers!(arena, src_tape, tape_len, diag_buf, sym_reg) [
 
                                 // Advance to '('
                                 to_par = 1;
-                                loop (tpl:64 = 0 .. 64) [
+                                loop tpl:64 = 0 .. 64 [
                                     if (to_par == 1) [
                                         if (pos < tape_len) [
-                                            if (src_tape@[pos * 1] == 40) [
+                                            if (src_tape@1[pos] == 40) [
                                                 to_par = 0;
                                             ] else [
-                                                if (src_tape@[pos * 1] == 10) [
+                                                if (src_tape@1[pos] == 10) [
                                                     curr_line = curr_line + 1;
                                                 ]
                                                 pos = pos + 1;
@@ -646,14 +646,14 @@ fn slim_audit_wrappers!(arena, src_tape, tape_len, diag_buf, sym_reg) [
                                     ]
                                 ]
 
-                                if ((is_entry == 0) & (pos < tape_len) & (src_tape@[pos * 1] == 40)) [
+                                if ((is_entry == 0) & (pos < tape_len) & (src_tape@1[pos] == 40)) [
                                     pos = pos + 1;
                                     param_count = 0;
                                     p_scan_act = 1;
-                                    loop (psl:256 = 0 .. 256) [
+                                    loop psl:256 = 0 .. 256 [
                                         if (p_scan_act == 1) [
                                             if (pos < tape_len) [
-                                                pch = src_tape@[pos * 1];
+                                                pch = src_tape@1[pos];
                                                 if (pch == 41) [
                                                     pos = pos + 1;
                                                     p_scan_act = 0;
@@ -668,10 +668,10 @@ fn slim_audit_wrappers!(arena, src_tape, tape_len, diag_buf, sym_reg) [
                                                             p_ptr = src_tape + pos;
                                                             p_len = 0;
                                                             pla = 1;
-                                                            loop (plk:64 = 0 .. 64) [
+                                                            loop plk:64 = 0 .. 64 [
                                                                 if (pla == 1) [
                                                                     if (pos < tape_len) [
-                                                                        if (slim_is_ident_char(src_tape@[pos * 1]) == 1) [
+                                                                        if (slim_is_ident_char(src_tape@1[pos]) == 1) [
                                                                             p_len = p_len + 1;
                                                                             pos = pos + 1;
                                                                         ] else [
@@ -697,13 +697,13 @@ fn slim_audit_wrappers!(arena, src_tape, tape_len, diag_buf, sym_reg) [
 
                                     // Advance to '['
                                     to_brk = 1;
-                                    loop (tbl:64 = 0 .. 64) [
+                                    loop tbl:64 = 0 .. 64 [
                                         if (to_brk == 1) [
                                             if (pos < tape_len) [
-                                                if (src_tape@[pos * 1] == 91) [
+                                                if (src_tape@1[pos] == 91) [
                                                     to_brk = 0;
                                                 ] else [
-                                                    if (src_tape@[pos * 1] == 10) [
+                                                    if (src_tape@1[pos] == 10) [
                                                         curr_line = curr_line + 1;
                                                     ]
                                                     pos = pos + 1;
@@ -712,7 +712,7 @@ fn slim_audit_wrappers!(arena, src_tape, tape_len, diag_buf, sym_reg) [
                                         ]
                                     ]
 
-                                    if ((pos < tape_len) & (src_tape@[pos * 1] == 91)) [
+                                    if ((pos < tape_len) & (src_tape@1[pos] == 91)) [
                                         pos = pos + 1;
                                         body_depth = 1;
                                         semi_count = 0;
@@ -727,21 +727,21 @@ fn slim_audit_wrappers!(arena, src_tape, tape_len, diag_buf, sym_reg) [
                                         ret_var_ptr  = 0;
                                         ret_var_len  = 0;
 
-                                        loop (bscan:100000 = 0 .. 100000) [
+                                        loop bscan:100000 = 0 .. 100000 [
                                             if ((body_depth > 0) & (pos < tape_len)) [
-                                                bch = src_tape@[pos * 1];
+                                                bch = src_tape@1[pos];
                                                 if (bch == 10) [
                                                     curr_line = curr_line + 1;
                                                 ]
 
                                                 // Skip comments
                                                 if ((bch == 47) & ((pos + 1) < tape_len)) [
-                                                    if (src_tape@[(pos + 1) * 1] == 47) [
+                                                    if (src_tape@1[pos + 1] == 47) [
                                                         bsc = 1;
-                                                        loop (bsck:10000 = 0 .. 10000) [
+                                                        loop bsck:10000 = 0 .. 10000 [
                                                             if (bsc == 1) [
                                                                 if (pos < tape_len) [
-                                                                    if (src_tape@[pos * 1] == 10) [
+                                                                    if (src_tape@1[pos] == 10) [
                                                                         curr_line = curr_line + 1;
                                                                         bsc = 0;
                                                                     ] else [
@@ -781,7 +781,7 @@ fn slim_audit_wrappers!(arena, src_tape, tape_len, diag_buf, sym_reg) [
                                                     ]
                                                     if (bch == 61) [
                                                         if ((pos + 1) < tape_len) [
-                                                            if (src_tape@[(pos + 1) * 1] == 61) [
+                                                            if (src_tape@1[pos + 1] == 61) [
                                                                 is_helper = 1;
                                                             ] else [
                                                                 assign_count = assign_count + 1;
@@ -793,7 +793,7 @@ fn slim_audit_wrappers!(arena, src_tape, tape_len, diag_buf, sym_reg) [
                                                     ]
                                                     if (bch == 33) [
                                                         if ((pos + 1) < tape_len) [
-                                                            if (src_tape@[(pos + 1) * 1] == 61) [
+                                                            if (src_tape@1[pos + 1] == 61) [
                                                                 is_helper = 1;
                                                             ]
                                                         ]
@@ -801,13 +801,13 @@ fn slim_audit_wrappers!(arena, src_tape, tape_len, diag_buf, sym_reg) [
 
                                                     // Detect 'ret' (114, 101, 116)
                                                     if ((bch == 114) & ((pos + 3) < tape_len)) [
-                                                        if ((src_tape@[(pos + 1) * 1] == 101) & (src_tape@[(pos + 2) * 1] == 116) & (src_tape@[(pos + 3) * 1] == 32)) [
+                                                        if ((src_tape@1[pos + 1] == 101) & (src_tape@1[pos + 2] == 116) & (src_tape@1[pos + 3] == 32)) [
                                                             r_after = pos + 4;
                                                             r_act = 1;
-                                                            loop (ral:32 = 0 .. 32) [
+                                                            loop ral:32 = 0 .. 32 [
                                                                 if (r_act == 1) [
                                                                     if (r_after < tape_len) [
-                                                                        rc = src_tape@[r_after * 1];
+                                                                        rc = src_tape@1[r_after];
                                                                         if ((rc == 32) | (rc == 9)) [
                                                                             r_after = r_after + 1;
                                                                         ] else [
@@ -820,10 +820,10 @@ fn slim_audit_wrappers!(arena, src_tape, tape_len, diag_buf, sym_reg) [
                                                                 ret_var_ptr = src_tape + r_after;
                                                                 ret_var_len = 0;
                                                                 rv_act = 1;
-                                                                loop (rvl:64 = 0 .. 64) [
+                                                                loop rvl:64 = 0 .. 64 [
                                                                     if (rv_act == 1) [
                                                                         if (r_after < tape_len) [
-                                                                            if (slim_is_ident_char(src_tape@[r_after * 1]) == 1) [
+                                                                            if (slim_is_ident_char(src_tape@1[r_after]) == 1) [
                                                                                 ret_var_len = ret_var_len + 1;
                                                                                 r_after = r_after + 1;
                                                                             ] else [
@@ -841,10 +841,10 @@ fn slim_audit_wrappers!(arena, src_tape, tape_len, diag_buf, sym_reg) [
                                                         t_ptr = src_tape + pos;
                                                         t_len = 0;
                                                         ta_act = 1;
-                                                        loop (tal:64 = 0 .. 64) [
+                                                        loop tal:64 = 0 .. 64 [
                                                             if (ta_act == 1) [
                                                                 if (pos < tape_len) [
-                                                                    if (slim_is_ident_char(src_tape@[pos * 1]) == 1) [
+                                                                    if (slim_is_ident_char(src_tape@1[pos]) == 1) [
                                                                         t_len = t_len + 1;
                                                                         pos = pos + 1;
                                                                     ] else [
@@ -854,7 +854,7 @@ fn slim_audit_wrappers!(arena, src_tape, tape_len, diag_buf, sym_reg) [
                                                             ]
                                                         ]
 
-                                                        if ((pos < tape_len) & (src_tape@[pos * 1] == 40)) [
+                                                        if ((pos < tape_len) & (src_tape@1[pos] == 40)) [
                                                             call_count = call_count + 1;
                                                             call_target_ptr = t_ptr;
                                                             call_target_len = t_len;
@@ -862,10 +862,10 @@ fn slim_audit_wrappers!(arena, src_tape, tape_len, diag_buf, sym_reg) [
                                                             arg_count = 0;
 
                                                             arg_act = 1;
-                                                            loop (asl:256 = 0 .. 256) [
+                                                            loop asl:256 = 0 .. 256 [
                                                                 if (arg_act == 1) [
                                                                     if (pos < tape_len) [
-                                                                        ach = src_tape@[pos * 1];
+                                                                        ach = src_tape@1[pos];
                                                                         if (ach == 41) [
                                                                             pos = pos + 1;
                                                                             arg_act = 0;
@@ -880,10 +880,10 @@ fn slim_audit_wrappers!(arena, src_tape, tape_len, diag_buf, sym_reg) [
                                                                                     a_ptr = src_tape + pos;
                                                                                     a_len = 0;
                                                                                     ala = 1;
-                                                                                    loop (alk:64 = 0 .. 64) [
+                                                                                    loop alk:64 = 0 .. 64 [
                                                                                         if (ala == 1) [
                                                                                             if (pos < tape_len) [
-                                                                                                if (slim_is_ident_char(src_tape@[pos * 1]) == 1) [
+                                                                                                if (slim_is_ident_char(src_tape@1[pos]) == 1) [
                                                                                                     a_len = a_len + 1;
                                                                                                     pos = pos + 1;
                                                                                                 ] else [
@@ -919,7 +919,7 @@ fn slim_audit_wrappers!(arena, src_tape, tape_len, diag_buf, sym_reg) [
                                             is_ext = slim_is_extern!(extern_table, extern_count, call_target_ptr, call_target_len);
                                             if (is_ext == 0) [
                                                 args_match = 1;
-                                                loop (ck:16 = 0 .. param_count) [
+                                                loop ck:16 = 0 .. param_count [
                                                     poff = ck * 2;
                                                     aoff = ck * 2;
                                                     pptr = param_table@[(poff + 0)];
@@ -969,9 +969,9 @@ fn slim_audit_scopes!(arena, src_tape, tape_len, diag_buf, sym_reg) [
     file_depth = 0;
     fn_body_start = 0;
     i = 0;
-    loop (step:10000000 = 0 .. tape_len) [
+    loop step:10000000 = 0 .. tape_len [
         if (i < tape_len) [
-            ch = src_tape@[i * 1];
+            ch = src_tape@1[i];
             if (ch == 10) [
                 curr_line = curr_line + 1;
             ]
@@ -999,12 +999,12 @@ fn slim_audit_scopes!(arena, src_tape, tape_len, diag_buf, sym_reg) [
 
             // Skip comments
             if ((ch == 47) & ((i + 1) < tape_len)) [
-                if (src_tape@[(i + 1) * 1] == 47) [
+                if (src_tape@1[i + 1] == 47) [
                     sc_act = 1;
-                    loop (sc:1000000 = 0 .. tape_len) [
+                    loop sc:1000000 = 0 .. tape_len [
                         if (sc_act == 1) [
                             if (i < tape_len) [
-                                if (src_tape@[i * 1] == 10) [
+                                if (src_tape@1[i] == 10) [
                                     curr_line = curr_line + 1;
                                     sc_act = 0;
                                 ] else [
@@ -1020,7 +1020,7 @@ fn slim_audit_scopes!(arena, src_tape, tape_len, diag_buf, sym_reg) [
             if (slim_is_ident_start(ch) == 1) [
                 is_mem_store = 0;
                 if (i > 0) [
-                    prev_c = src_tape@[(i - 1) * 1];
+                    prev_c = src_tape@1[i - 1];
                     if ((prev_c == 64) | (prev_c == 46)) [
                         is_mem_store = 1;
                     ]
@@ -1030,10 +1030,10 @@ fn slim_audit_scopes!(arena, src_tape, tape_len, diag_buf, sym_reg) [
                 is_const = 0;
                 bk_pos = i;
                 bk_act = 1;
-                loop (bk:32 = 0 .. 32) [
+                loop bk:32 = 0 .. 32 [
                     if (bk_act == 1) [
                         if (bk_pos > 0) [
-                            pb = src_tape@[(bk_pos - 1) * 1];
+                            pb = src_tape@1[bk_pos - 1];
                             if ((pb == 32) | (pb == 9)) [
                                 bk_pos = bk_pos - 1;
                             ] else [
@@ -1043,7 +1043,7 @@ fn slim_audit_scopes!(arena, src_tape, tape_len, diag_buf, sym_reg) [
                     ]
                 ]
                 if (bk_pos > 4) [
-                    if ((src_tape@[(bk_pos - 5) * 1] == 99) & (src_tape@[(bk_pos - 4) * 1] == 111) & (src_tape@[(bk_pos - 3) * 1] == 110) & (src_tape@[(bk_pos - 2) * 1] == 115) & (src_tape@[(bk_pos - 1) * 1] == 116)) [
+                    if ((src_tape@1[bk_pos - 5] == 99) & (src_tape@1[bk_pos - 4] == 111) & (src_tape@1[bk_pos - 3] == 110) & (src_tape@1[bk_pos - 2] == 115) & (src_tape@1[bk_pos - 1] == 116)) [
                         is_const = 1;
                     ]
                 ]
@@ -1051,10 +1051,10 @@ fn slim_audit_scopes!(arena, src_tape, tape_len, diag_buf, sym_reg) [
                 var_ptr = src_tape + i;
                 var_len = 0;
                 vl_act  = 1;
-                loop (vl:128 = 0 .. 128) [
+                loop vl:128 = 0 .. 128 [
                     if (vl_act == 1) [
                         if ((i + vl) < tape_len) [
-                            vc = src_tape@[(i + vl) * 1];
+                            vc = src_tape@1[i + vl];
                             if (slim_is_ident_char(vc) == 1) [
                                 var_len = var_len + 1;
                             ] else [
@@ -1066,17 +1066,17 @@ fn slim_audit_scopes!(arena, src_tape, tape_len, diag_buf, sym_reg) [
 
                 is_wildcard = 0;
                 if (var_len == 1) [
-                    if (var_ptr@[0 * 1] == 95) [
+                    if (var_ptr@1[0] == 95) [
                         is_wildcard = 1;
                     ]
                 ]
 
                 after_v = i + var_len;
                 spa_act = 1;
-                loop (sp:64 = 0 .. 64) [
+                loop sp:64 = 0 .. 64 [
                     if (spa_act == 1) [
                         if (after_v < tape_len) [
-                            if (src_tape@[after_v * 1] == 32) [
+                            if (src_tape@1[after_v] == 32) [
                                 after_v = after_v + 1;
                             ] else [
                                 spa_act = 0;
@@ -1087,9 +1087,9 @@ fn slim_audit_scopes!(arena, src_tape, tape_len, diag_buf, sym_reg) [
 
                 is_assign = 0;
                 if (after_v < tape_len) [
-                    if (src_tape@[after_v * 1] == 61) [
+                    if (src_tape@1[after_v] == 61) [
                         if ((after_v + 1) < tape_len) [
-                            if (src_tape@[(after_v + 1) * 1] != 61) [
+                            if (src_tape@1[after_v + 1] != 61) [
                                 is_assign = 1;
                             ]
                         ]
@@ -1104,18 +1104,18 @@ fn slim_audit_scopes!(arena, src_tape, tape_len, diag_buf, sym_reg) [
                     is_dead_overwrite = 0;
                     branch_seen = 0;
 
-                    loop (sc_scan:50000 = 0 .. 50000) [
+                    loop sc_scan:50000 = 0 .. 50000 [
                         if ((scan_depth > 0) & (scan_end < tape_len)) [
-                            sch = src_tape@[scan_end * 1];
+                            sch = src_tape@1[scan_end];
 
                             // Skip comments
                             if ((sch == 47) & ((scan_end + 1) < tape_len)) [
-                                if (src_tape@[(scan_end + 1) * 1] == 47) [
+                                if (src_tape@1[scan_end + 1] == 47) [
                                     ssc = 1;
-                                    loop (ssck:10000 = 0 .. 10000) [
+                                    loop ssck:10000 = 0 .. 10000 [
                                         if (ssc == 1) [
                                             if (scan_end < tape_len) [
-                                                if (src_tape@[scan_end * 1] == 10) [
+                                                if (src_tape@1[scan_end] == 10) [
                                                     ssc = 0;
                                                 ] else [
                                                     scan_end = scan_end + 1;
@@ -1143,10 +1143,10 @@ fn slim_audit_scopes!(arena, src_tape, tape_len, diag_buf, sym_reg) [
                                 ref_ptr = src_tape + scan_end;
                                 ref_len = 0;
                                 r_act   = 1;
-                                loop (rl:128 = 0 .. 128) [
+                                loop rl:128 = 0 .. 128 [
                                     if (r_act == 1) [
                                         if ((scan_end + rl) < tape_len) [
-                                            rc = src_tape@[(scan_end + rl) * 1];
+                                            rc = src_tape@1[scan_end + rl];
                                             if (slim_is_ident_char(rc) == 1) [
                                                 ref_len = ref_len + 1;
                                             ] else [
@@ -1160,10 +1160,10 @@ fn slim_audit_scopes!(arena, src_tape, tape_len, diag_buf, sym_reg) [
                                     // Check if this reference is a write (LHS) or a read (RHS/call/return)
                                     after_ref = scan_end + ref_len;
                                     ref_spa = 1;
-                                    loop (rsp:32 = 0 .. 32) [
+                                    loop rsp:32 = 0 .. 32 [
                                         if (ref_spa == 1) [
                                             if (after_ref < tape_len) [
-                                                if (src_tape@[after_ref * 1] == 32) [
+                                                if (src_tape@1[after_ref] == 32) [
                                                     after_ref = after_ref + 1;
                                                 ] else [
                                                     ref_spa = 0;
@@ -1174,9 +1174,9 @@ fn slim_audit_scopes!(arena, src_tape, tape_len, diag_buf, sym_reg) [
 
                                     is_next_write = 0;
                                     if (after_ref < tape_len) [
-                                        if (src_tape@[after_ref * 1] == 61) [
+                                        if (src_tape@1[after_ref] == 61) [
                                             if ((after_ref + 1) < tape_len) [
-                                                if (src_tape@[(after_ref + 1) * 1] != 61) [
+                                                if (src_tape@1[after_ref + 1] != 61) [
                                                     is_next_write = 1;
                                                 ]
                                             ]
@@ -1188,10 +1188,10 @@ fn slim_audit_scopes!(arena, src_tape, tape_len, diag_buf, sym_reg) [
                                         rhs_read = 0;
                                         rhs_pos = after_ref + 1;
                                         rhs_act = 1;
-                                        loop (rscan:1000 = 0 .. 1000) [
+                                        loop rscan:1000 = 0 .. 1000 [
                                             if (rhs_act == 1) [
                                                 if (rhs_pos < tape_len) [
-                                                    rch = src_tape@[rhs_pos * 1];
+                                                    rch = src_tape@1[rhs_pos];
                                                     if ((rch == 59) | (rch == 10) | (rch == 91) | (rch == 93)) [
                                                         rhs_act = 0;
                                                     ] else [
@@ -1199,10 +1199,10 @@ fn slim_audit_scopes!(arena, src_tape, tape_len, diag_buf, sym_reg) [
                                                             r_id_ptr = src_tape + rhs_pos;
                                                             r_id_len = 0;
                                                             r_id_act = 1;
-                                                            loop (ril:128 = 0 .. 128) [
+                                                            loop ril:128 = 0 .. 128 [
                                                                 if (r_id_act == 1) [
                                                                     if ((rhs_pos + ril) < tape_len) [
-                                                                        r_c2 = src_tape@[(rhs_pos + ril) * 1];
+                                                                        r_c2 = src_tape@1[rhs_pos + ril];
                                                                         if (slim_is_ident_char(r_c2) == 1) [
                                                                             r_id_len = r_id_len + 1;
                                                                         ] else [
@@ -1247,17 +1247,17 @@ fn slim_audit_scopes!(arena, src_tape, tape_len, diag_buf, sym_reg) [
                     if (is_read == 0) [
                         // Check if variable was read earlier in function (loop-carried state)
                         back_pos = fn_body_start;
-                        loop (b_scan:50000 = 0 .. 50000) [
+                        loop b_scan:50000 = 0 .. 50000 [
                             if ((back_pos < i) & (is_read == 0)) [
-                                bch = src_tape@[back_pos * 1];
+                                bch = src_tape@1[back_pos];
                                 if (slim_is_ident_char(bch) == 1) [
                                     b_ref_ptr = src_tape + back_pos;
                                     b_ref_len = 0;
                                     b_act = 1;
-                                    loop (bl:128 = 0 .. 128) [
+                                    loop bl:128 = 0 .. 128 [
                                         if (b_act == 1) [
                                             if ((back_pos + bl) < i) [
-                                                bc = src_tape@[(back_pos + bl) * 1];
+                                                bc = src_tape@1[back_pos + bl];
                                                 if (slim_is_ident_char(bc) == 1) [
                                                     b_ref_len = b_ref_len + 1;
                                                 ] else [
@@ -1270,10 +1270,10 @@ fn slim_audit_scopes!(arena, src_tape, tape_len, diag_buf, sym_reg) [
                                     if (slim_names_match!(var_ptr, var_len, b_ref_ptr, b_ref_len) == 1) [
                                         b_after = back_pos + b_ref_len;
                                         b_spa = 1;
-                                        loop (bsp:32 = 0 .. 32) [
+                                        loop bsp:32 = 0 .. 32 [
                                             if (b_spa == 1) [
                                                 if (b_after < i) [
-                                                    if (src_tape@[b_after * 1] == 32) [
+                                                    if (src_tape@1[b_after] == 32) [
                                                         b_after = b_after + 1;
                                                     ] else [
                                                         b_spa = 0;
@@ -1284,9 +1284,9 @@ fn slim_audit_scopes!(arena, src_tape, tape_len, diag_buf, sym_reg) [
 
                                         b_is_write = 0;
                                         if (b_after < i) [
-                                            if (src_tape@[b_after * 1] == 61) [
+                                            if (src_tape@1[b_after] == 61) [
                                                 if ((b_after + 1) < i) [
-                                                    if (src_tape@[(b_after + 1) * 1] != 61) [
+                                                    if (src_tape@1[b_after + 1] != 61) [
                                                         b_is_write = 1;
                                                     ]
                                                 ]

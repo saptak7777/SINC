@@ -97,12 +97,12 @@ fn ir_simplify!(func, global_scratch_tape) [
     max_reg  = func@[2];
 
     def_off = global_scratch_tape;
-    loop (i:10000000 = 0 .. (max_reg + 1)) [
+    loop i:10000000 = 0 .. (max_reg + 1) [
         def_off@[i] = 4294967295;
     ]
 
     last_branch = -1;
-    loop (idx:10000000 = 0 .. tape_len) [
+    loop idx:10000000 = 0 .. tape_len [
         offset = idx * 4;
         w0 = tape_ptr@[offset];
         w1 = tape_ptr@[(offset + 1)];
@@ -174,13 +174,18 @@ fn ir_simplify!(func, global_scratch_tape) [
                             src2   = old_s1;
                             tape_ptr@[(offset + 1)] = src1 | (src2 << 32);
                         ]
-                        if ((((aux == 0) | (aux == 5) | (aux == 6)) & (b_val == 0)) | (((aux == 2) | (aux == 3)) & (b_val == 1)) | ((b_val == SIMP_INT_MIN) & (src1 == src2) & ((aux == 4) | (aux == 5)))) [
+                        is_id_zero = ((aux == 0) | (aux == 5) | (aux == 6)) & (b_val == 0);
+                        is_id_one  = ((aux == 2) | (aux == 3)) & (b_val == 1);
+                        is_id_self = (b_val == SIMP_INT_MIN) & (src1 == src2) & ((aux == 4) | (aux == 5));
+                        if (is_id_zero | is_id_one | is_id_self) [
                             tape_ptr@[offset]       = 9 | (dst << 16) | (tape_ptr@[offset] & (65535 << 32));
                             tape_ptr@[(offset + 1)] = src1 | (-1 << 32);
                             tape_ptr@[(offset + 2)] = 0;
                             handled = 1;
                         ]
-                        if ((handled == 0) & (((b_val == SIMP_INT_MIN) & (src1 == src2) & ((aux == 6) | (aux == 1))) | (((aux == 2) | (aux == 4)) & ((a_val == 0) | (b_val == 0))))) [
+                        is_zero_self  = (b_val == SIMP_INT_MIN) & (src1 == src2) & ((aux == 6) | (aux == 1));
+                        is_zero_const = ((aux == 2) | (aux == 4)) & ((a_val == 0) | (b_val == 0));
+                        if ((handled == 0) & (is_zero_self | is_zero_const)) [
                             simp_rewrite_const!(tape_ptr, offset, dst, 0);
                             handled = 1;
                         ]
@@ -196,7 +201,7 @@ fn ir_simplify!(func, global_scratch_tape) [
                             ] else [
                                 k = 0;
                                 pv = b_val;
-                                loop (si:64 = 0 .. 64) [
+                                loop si:64 = 0 .. 64 [
                                     if (pv > 1) [
                                         pv = pv >> 1;
                                         k = k + 1;

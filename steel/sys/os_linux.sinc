@@ -23,7 +23,7 @@ fn steel_tty_raw!(termios_buf, termios_saved) [
     if (res < 0) [ ret res; ]
 
     // 2. Clone into working buffer
-    loop (i:5 = 0 .. 5) [
+    loop i:5 = 0 .. 5 [
         termios_buf@[i] = termios_saved@[i];
     ]
 
@@ -51,7 +51,7 @@ fn steel_tty_nonblocking!(termios_buf, termios_saved) [
     res = sys_ioctl!(0, STEEL_TCGETS, termios_saved);
     if (res < 0) [ ret res; ]
 
-    loop (i:5 = 0 .. 5) [
+    loop i:5 = 0 .. 5 [
         termios_buf@[i] = termios_saved@[i];
     ]
 
@@ -102,8 +102,8 @@ fn steel_proc_peek_regs!(pid, regs_buf) [
 
 // 9. Sovereign TRG Path Decoder: Translates TRG internal string to Linux ASCII path
 fn os_trg_to_path!(trg_path, trg_len, out_ascii) [
-    loop (i:256 = 0 .. trg_len) [
-        b = trg_path@[i * 1];
+    loop i:256 = 0 .. trg_len [
+        b = trg_path@1[i];
         ch = b;
         if (b < 26) [
             ch = 65 + b;
@@ -129,8 +129,8 @@ fn os_trg_to_path!(trg_path, trg_len, out_ascii) [
                 ]
             ]
         ]
-        out_ascii@[i * 1] = ch;
+        out_ascii@1[i] = ch;
     ]
-    out_ascii@[trg_len * 1] = 0;
+    out_ascii@1[trg_len] = 0;
     ret 0;
 ]

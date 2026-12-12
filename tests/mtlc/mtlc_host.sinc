@@ -14,7 +14,7 @@
 
 fn ref_l2_digest!(tbl) [
     s = 0;
-    loop (j:16384 = 0 .. 16384) [
+    loop j:16384 = 0 .. 16384 [
         s = s + tbl@[j];
     ]
     ret s;
@@ -30,8 +30,8 @@ fn arena_alloc_aligned64!(arena, n_words) [
 
 fn proc_has_single_thread!(sbuf, n) [
     lim = n - 11;
-    loop (k:2048 = 1 .. lim) [
-        if ((sbuf@[(k - 1) * 1] == 10) & (sbuf@[(k) * 1] == 84) & (sbuf@[(k + 1) * 1] == 104) & (sbuf@[(k + 2) * 1] == 114) & (sbuf@[(k + 3) * 1] == 101) & (sbuf@[(k + 4) * 1] == 97) & (sbuf@[(k + 5) * 1] == 100) & (sbuf@[(k + 6) * 1] == 115) & (sbuf@[(k + 7) * 1] == 58) & (sbuf@[(k + 8) * 1] == 9) & (sbuf@[(k + 9) * 1] == 49) & (sbuf@[(k + 10) * 1] == 10)) [
+    loop k:2048 = 1 .. lim [
+        if ((sbuf@1[k - 1] == 10) & (sbuf@1[k] == 84) & (sbuf@1[k + 1] == 104) & (sbuf@1[k + 2] == 114) & (sbuf@1[k + 3] == 101) & (sbuf@1[k + 4] == 97) & (sbuf@1[k + 5] == 100) & (sbuf@1[k + 6] == 115) & (sbuf@1[k + 7] == 58) & (sbuf@1[k + 8] == 9) & (sbuf@1[k + 9] == 49) & (sbuf@1[k + 10] == 10)) [
             ret 1;
         ]
     ]
@@ -43,7 +43,7 @@ fn verify_clean_teardown!(arena, pre_mask) [
     if (sys_sched_getaffinity!(0, MTLC_CPUSET_BYTES, post_mask) < 0) [
         ret 56;
     ]
-    loop (w:16 = 0 .. MTLC_CPUSET_WORDS) [
+    loop w:16 = 0 .. MTLC_CPUSET_WORDS [
         if (post_mask@[w] != pre_mask@[w]) [
             ret 57;
         ]
@@ -53,7 +53,7 @@ fn verify_clean_teardown!(arena, pre_mask) [
     spath@[1] = 8463496752512591468;
     spath@[2] = 115;
     sbuf = arena_alloc_words!(arena, 256);
-    loop (try_i:4096 = 0 .. 4096) [
+    loop try_i:4096 = 0 .. 4096 [
         fd = sys_open_read!(spath);
         if (fd < 0) [
             ret 58;
@@ -154,7 +154,7 @@ fn main!(argc, argv_ptr) [
         n_z = hdr_z.MTLC_THREADS << 12;
         z_in = arena_alloc_aligned64!(arena, n_z);
         ref_z = 0;
-        loop (i = 0 .. n_z) [
+        loop i = 0 .. n_z [
             val = ((i * 19) + 7) & 1023;
             z_in@[i] = val;
             ref_z = ref_z + val;
@@ -232,7 +232,7 @@ fn main!(argc, argv_ptr) [
             sys_exit!(20);
         ]
         cpus = hdr_s.MTLC_CPUS_PTR;
-        loop (p = 0 .. p_cnt) [
+        loop p = 0 .. p_cnt [
             if (cpus@[(p << 1)] == cpus@[((p << 1) + 1)]) [
                 mtlc_destroy!(hdr_s);
                 sys_exit!(21);
@@ -292,12 +292,12 @@ fn main!(argc, argv_ptr) [
             mtlc_destroy!(hdr);
             sys_exit!(26);
         ]
-        loop (i = 0 .. n_elems) [
+        loop i = 0 .. n_elems [
             arr_a@[i] = ((i * 17) + 5) & 65535;
             arr_b@[i] = ((i * 31) + 11) & 4095;
             arr_out@[i] = 0;
         ]
-        loop (j:16384 = 0 .. 16384) [
+        loop j:16384 = 0 .. 16384 [
             lut@[j] = ((j * 131) ^ 9157) & 1048575;
         ]
 
@@ -308,7 +308,7 @@ fn main!(argc, argv_ptr) [
         ]
         par_sum = mtlc_fold_pairs!(hdr);
         ref_sum = 0;
-        loop (i = 0 .. n_elems) [
+        loop i = 0 .. n_elems [
             ref_val = (arr_a@[i] * 3) + (arr_b@[i] ^ 165);
             if (arr_out@[i] != ref_val) [
                 mtlc_destroy!(hdr);
@@ -329,7 +329,7 @@ fn main!(argc, argv_ptr) [
         par_l2 = mtlc_fold_pairs!(hdr);
         l2_ref = ref_l2_digest!(lut);
         ref_l2 = 0;
-        loop (i = 0 .. n_elems) [
+        loop i = 0 .. n_elems [
             ref_val2 = (arr_a@[i] ^ l2_ref) + lut@[(i & 4095)];
             if (arr_out@[i] != ref_val2) [
                 mtlc_destroy!(hdr);
@@ -344,11 +344,11 @@ fn main!(argc, argv_ptr) [
 
         // Pass 3: 500x compute loop + 1000-epoch burst
         s = 0;
-        loop (d:512 = 0 .. 512) [
+        loop d:512 = 0 .. 512 [
             s = (s * 131 + d) ^ 9157;
         ]
         exp_delay = w_cnt * ((s & 255) + 100);
-        loop (d:500 = 0 .. 500) [
+        loop d:500 = 0 .. 500 [
             if (mtlc_run!(hdr, arr_out, arr_a, arr_b, lut, 3, n_elems) < 0) [
                 mtlc_destroy!(hdr);
                 sys_exit!(36);
@@ -358,7 +358,7 @@ fn main!(argc, argv_ptr) [
                 sys_exit!(36);
             ]
         ]
-        loop (b:1000 = 0 .. 1000) [
+        loop b:1000 = 0 .. 1000 [
             if (mtlc_run!(hdr, arr_out, arr_a, arr_b, lut, 2, n_elems) < 0) [
                 mtlc_destroy!(hdr);
                 sys_exit!(37);
@@ -381,7 +381,7 @@ fn main!(argc, argv_ptr) [
         ]
 
         // Pass 4: 200x create/run/CLEARTID-destroy cycles
-        loop (cyc:200 = 0 .. 200) [
+        loop cyc:200 = 0 .. 200 [
             rc_c = run_chaos_cycle!(worker_path);
             if (rc_c != 0) [
                 sys_exit!(rc_c);

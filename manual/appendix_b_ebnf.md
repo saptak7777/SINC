@@ -1,27 +1,23 @@
-# Appendix B: LL(1) EBNF Grammar
+# Appendix B: Formal LL(1) + Pratt Grammar
 
-SINC was deliberately designed with an LL(1) grammar. This choice enables compiling SINC programs in a single pass directly from the token stream to intermediate representation without building a memory-heavy Abstract Syntax Tree (AST).
-
-Here is the formal Extended Backus-Naur Form (EBNF) specification of the language.
+SINC compiles in a single pass directly from tokens to a flat 32-byte IR quad tape (`ctx@[8]`) without building an AST.
 
 ---
 
-## Lexical Grammar
+## Lexical Grammar (`7` Keywords)
 
-Identifiers in SINC contain both their name and their type/usage flags. The lexer recognises the following token patterns:
+Identifiers carry optional `:N` bounds, `:N@` handle markers, and trailing `!` effect suffixes ([lexer.sinc](file:///home/saptak/Projects/SINC/sinc/data/lexer.sinc)):
 
 ```ebnf
 Digit          ::= [0-9]
 Letter         ::= [a-zA-Z] | "_"
 IdentStart     ::= Letter
-IdentChar      ::= Letter | Digit
-BoundSuffix    ::= ":" Digit+
-EffectOrBorrow ::= "~" | "!"
+IdentChar      ::= Letter | Digit | "!"
+BoundSuffix    ::= ":" Digit+ "@"?
+Keyword        ::= "const" | "extern" | "fn" | "if" | "else" | "loop" | "ret"
 
 IntLiteral     ::= Digit+
-
-(* Identifiers include optional refinement bounds followed by trailing effect/borrow markers *)
-Identifier     ::= IdentStart IdentChar* BoundSuffix? EffectOrBorrow?
+Identifier     ::= IdentStart IdentChar* BoundSuffix?   (* excluding Keyword *)
 ```
 
 ---
@@ -29,58 +25,45 @@ Identifier     ::= IdentStart IdentChar* BoundSuffix? EffectOrBorrow?
 ## Syntactic Grammar
 
 ### Top-Level Declarations
-
-A SINC source file consists of constant declarations, function definitions, and external declarations:
-
 ```ebnf
 Program        ::= (Function | Extern | Const)*
 Const          ::= "const" Identifier "=" "-"? IntLiteral ";"
 Function       ::= "fn" Identifier "(" ParamList ")" Block
 Extern         ::= "extern" "fn" Identifier "(" ")" ";"
-ParamList      ::= (Param ("," Param)*)?
-Param          ::= Identifier
+ParamList      ::= (Identifier ("," Identifier)*)?
 ```
 
 ### Statements
-
-Statements in SINC control execution flow or assign values. All simple statements end with a semicolon `;`.
-
 ```ebnf
 Block          ::= "[" Stmt* "]"
 Stmt           ::= ReturnStmt | IfStmt | LoopStmt | AssignOrExprStmt
 
 ReturnStmt     ::= "ret" Expr ";"
 IfStmt         ::= "if" Expr Block ("else" (IfStmt | Block))?
-LoopStmt       ::= "loop" ("(" LoopHeader ")")? Block
-LoopHeader     ::= Identifier "=" Expr ".." Expr
+LoopStmt       ::= "loop" Identifier ("=" Expr ".." Expr)? Block
 AssignOrExprStmt ::= Expr ("=" Expr)? ";"
 ```
-
-*Note: SINC allows the loop header parenthesis to be completely optional. Both `loop (i = 0 .. 10)` and `loop i = 0 .. 10` are valid syntax.*
+*(In `v0.0.3`, `loop` headers do not take outer parentheses: write `loop i:64 = 0 .. n [ ... ]`.)*
 
 ### Expressions
-
-Expressions are parsed using operator-precedence parsing:
-
 ```ebnf
-Expr           ::= PrimaryExpr (BinaryOp Expr | PostfixOp | LensOrUFCS)*
+Expr           ::= PrimaryExpr (BinaryOp Expr | PostfixOp)*
 
 PrimaryExpr    ::= IntLiteral
-                 | Identifier (* variables and function calls *)
+                 | Identifier ("(" (Expr ("," Expr)*)? ")")?
                  | "-" Expr
                  | "!" Expr
                  | "(" Expr ")"
 
 BinaryOp       ::= "==" | "!=" | "<" | ">" | "|" | "&" | "^" | "<<" | ">>" | "+" | "-" | "*" | "/"
-PostfixOp      ::= "@" ("[" Expr ("*" IntLiteral)? "]")?
-LensOrUFCS     ::= "." Identifier
+PostfixOp      ::= "~"
+                 | "@" (IntLiteral? "[" Expr "]")?
+                 | "." Identifier
 ```
 
 ---
 
-## Operator Precedence
-
-Operators are evaluated according to their binding power (lowest to highest), as defined in `sinc/pure/parser_pratt.sinc`:
+## Operator Precedence ([parser_pratt.sinc](file:///home/saptak/Projects/SINC/sinc/pure/parser_pratt.sinc))
 
 | Precedence | Operator | Description | Binding Power (Left / Right) |
 | :---: | :--- | :--- | :---: |
@@ -89,6 +72,5 @@ Operators are evaluated according to their binding power (lowest to highest), as
 | **3** | `&`, `^` | Bitwise AND, XOR | 9 / 10 |
 | **4** | `<<`, `>>` | Bitwise Shifts | 11 / 12 |
 | **5** | `+`, `-` | Addition / Subtraction | 13 / 14 |
-| **6** | `*`, `/` | Multiplication / Division | 15 / 16 (Highest) |
-| **7** | `@` | Postfix Dereference / Subscript | (Unary Postfix) |
-| **8** | `.` | Constant Lens / Field Access | (Unary Postfix) |
+| **6** | `*`, `/` | Multiplication / Division | 15 / 16 |
+| **7** | `@`, `@scale[...]`, `.`, `~` | Postfix Deref, Scaled Index, Lens, Override | Loop postfix (Highest) |

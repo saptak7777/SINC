@@ -47,7 +47,8 @@ To maintain realistic expectations, understand what this feature is and is not:
 * **No Custom Struct Types**: SINC does not have `struct { ... }` or `class { ... }` keywords. All memory is raw flat memory.
 * **No Field Type Checking**: The compiler treats the loaded value strictly as a 64-bit hardware integer or pointer.
 * **No Sub-Word Alignment**: Constant lenses operate on **64-bit (8-byte) word displacements**. They are not intended for arbitrary byte-level packing.
-* **No Nested Dot Syntax**: You cannot write `a.b.c`; lenses represent a single direct pointer-plus-offset calculation.
+* **No Nested Dot Syntax or Methods**: You cannot write `a.b.c` or UFCS method calls; lenses represent a single direct pointer-plus-offset calculation.
+* **Bounds-Checked on `:N@` Handles**: On a typed handle `buf:N@`, `buf.CONST` checks `0 <= CONST < N` unless overridden with `buf~.CONST` (`has_raw = 1`).
 
 Constant lenses provide readable field-style access in source code while compiling straight to hardware base-plus-displacement instructions.
 

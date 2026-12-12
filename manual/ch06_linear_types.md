@@ -1,83 +1,84 @@
-# Chapter 6: Linear Types & Borrowing (~)
+# Chapter 6: Disjoint Handles & The (`~`) Escape Hatch
 
-In SINC, resource safety applies to memory buffers and pointers: **Bounded buffers and pointer parameters are linear by default**.
+> **v0.0.3 Note:** SINC `v0.0.3` replaced move-once linear borrowing (`~` borrow) with **2-rule `:N@` handle disjointness** and the explicit **`~` unsafe escape override** (stamping `has_raw = 1` in `.safe v2`). The filename `ch06_linear_types.md` is preserved for stable manual links.
+
+In SINC, plain scalars copy freely (`b = a;`), while bounded memory handles (`:N@`) are statically guaranteed **non-aliasing (disjoint)** with zero move-once boilerplate or borrow ceremonies:
 
 ```sinc
-fn free_buf!(buf) [
-    // Consumes and releases the buffer
+fn clear_first!(buf:64@) [
+    buf@[0] = 0;
     ret 0;
 ]
 
-fn handle!(packet:64) [
-    free_buf!(packet); // packet is moved and consumed
-    ret 0;
-]
-```
-
-Plain numbers can be copied and reused freely. However, memory resources—such as bounded buffers (`buf:64`) and pointer parameters (`buf@`)—follow single-ownership rules to prevent use-after-free and memory leaks without runtime garbage collection.
-
----
-
-## 1. Moving (Default)
-
-Every memory buffer is uniquely owned. Passing a linear buffer to a function or assigning `b = a;` **moves** ownership:
-
-```sinc
-fn handle!(packet:64) [
-    free_buf!(packet);
-    
-    // Error 8: 'packet' is already consumed
-    // ret packet@[0]; 
-    ret 0;
-]
-```
-
-Attempting to read or pass a moved buffer triggers **Compile Error 8**.
-
----
-
-## 2. Borrowing (`~`)
-
-If you want to read or inspect a buffer **without consuming it**, append a trailing tilde `~`:
-
-```sinc
-fn read_checksum(buf) [
+fn process!(buf:64@) [
+    clear_first!(buf); // Passed normally without '~'; stays valid below
+    clear_first!(buf); // Can reuse buf cleanly across sequential calls
     ret buf@[0];
 ]
-
-fn process!(packet:64) [
-    // Borrow: packet stays valid for subsequent operations
-    c1 = read_checksum(packet~); 
-    c2 = read_checksum(packet~); 
-
-    // Final move: consumes packet
-    ret free_buf!(packet);
-]
 ```
 
-### Move vs. Borrow
-
-| Syntax | Action | Can resource be used again? |
-| :--- | :--- | :---: |
-| `free_buf!(p);` | **Move** (transfers ownership) | No (consumed) |
-| `read_checksum(p~);` | **Borrow** (temporary inspection) | Yes |
-| `b = a;` | **Move** to `b` | `a` no, `b` yes |
-| `b = a~;` | **Borrow** into `b` | Both can be used |
+Because `buf` is a typed `:64@` handle and cannot silently share an alias with any other parameter or local, the optimizer marks every load/store with `FLAG_LINEAR_NO_ALIAS` for fearless LICM and AVX-512 vectorization.
 
 ---
 
-## 3. Chained Calls
+## 1. Two-Rule Handle Disjointness (Compile Error `8`)
 
-When transforming resources through multiple processing stages, you can chain function calls left-to-right using dot syntax (`.`):
+To keep two `:N@` handles from silently aliasing the same memory region, the compiler rejects unannotated aliasing at compile time with **Exit Code `8`**:
+
+1. **No Unannotated Handle Assignment Alias (`b = a` or `b:N@ = a`):**
+   ```sinc
+   fn bad_assign!(a:64@) [
+       b = a; // Compile Error 8: silent handle alias rejected
+       ret b@[0];
+   ]
+   ```
+2. **No Duplicate Handle Call Arguments (`f!(a, a)`):**
+   ```sinc
+   fn swap_first!(x:64@, y:64@) [
+       tmp = x@[0];
+       x@[0] = y@[0];
+       y@[0] = tmp;
+       ret 0;
+   ]
+
+   fn caller!(buf:64@) [
+       swap_first!(buf, buf); // Compile Error 8: same handle passed twice
+       ret 0;
+   ]
+   ```
+
+*(Polymorphic untyped dispatchers like `mtlc_run!(hdr, out, in0)` also enforce this duplicate-handle Exit `8` check cleanly when passed `(p, p)`.)*
+
+---
+
+## 2. Unified `~` Override (`has_raw = 1`)
+
+When systems code legitimately needs to forge a typed handle from raw memory, create a deliberate alias, or bypass a static bounds check, suffix the expression with **`~`** inside an impure (`!`) function:
+
+* **Allowed only in `!` functions:** Using `~` inside a pure `fn` is rejected with **Compile Error `14`**.
+* **Sets `has_raw = 1`:** Any function using `~` stamps `has_raw = 1` in its `.safe v2` capability certificate (disallowing pure-worker certifiers like `mtlc`).
+
+### The 4 Uses of `~`
+
+| Pattern | Meaning | Notes |
+| :--- | :--- | :--- |
+| `buf:64@ = arena~;` | **Forge `:N@` handle** from raw int/arena/mmap | Required (`Exit 15` without `~`) |
+| `b = a~;` / `b:64@ = a~;` | **Explicit handle alias** | Clears the `Exit 8` alias error intentionally |
+| `swap_first!(buf~, buf~);` | **Explicit duplicate handle arg** | Bypasses call-site duplicate check (`Exit 8`) |
+| `arr@[idx~]` / `buf~.FIELD` | **Unchecked index / offset override** | Skips `Exit 15` check and clears `FLAG_SAFE_SPEC` |
 
 ```sinc
-fn verify!(p) [ ret p; ]
-fn decrypt!(p) [ ret p; ]
+fn run_disjoint!(arena) [
+    // Forge two disjoint bounded slabs from a host-provided arena pointer
+    a:64@ = arena~;
+    b:64@ = (arena + 512)~;
 
-fn process_stream!(packet:64) [
-    packet = packet.verify!().decrypt!();
-    ret packet;
+    loop i:64 = 0 .. 64 [
+        a@[i] = i;
+        b@[i] = i * 2;
+    ]
+
+    swap_first!(a, b); // Disjoint handles: passes cleanly without '~'
+    ret a@[0] + b@[0];
 ]
 ```
-
-Writing `packet.verify!().decrypt!()` passes `packet` as the first argument to `verify!`, and passes that result to `decrypt!`. Because chained calls evaluate left-to-right, explicit reassignment (`packet = ...`) keeps the transformed resource bound to `packet` without deeply nested call syntax like `decrypt!(verify!(packet))`.

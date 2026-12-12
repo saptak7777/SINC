@@ -1,0 +1,24 @@
+// EXPECT: 79
+// Test: Postfix ~ unchecked index, base override across complex index, dot field override, and aliased call
+extern fn mmap!();
+const BIG_OFF = 12;
+
+fn sum_pair!(a:4@, b:4@) [
+    ret a@[0] + b@[1];
+]
+
+fn main!() [
+    p = mmap!(0, 4096, 3, 34, -1, 0);
+    if p < 1 [
+        ret 1;
+    ]
+    a:4@ = p~;
+    idx = 10;
+    a@[idx~] = 30;
+    a~@[(idx + 1)] = 19;
+    a~.BIG_OFF = 20;
+    a@[0] = 4;
+    a@[1] = 6;
+    ret a@[10~] + a~@[(idx + 1)] + a~.BIG_OFF + sum_pair!(a~, a~);
+]
+

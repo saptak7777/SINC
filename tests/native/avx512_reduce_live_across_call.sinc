@@ -11,12 +11,12 @@ fn bump!(x) [
 ]
 
 fn run_test!(arr:16@) [
-    loop (i:16 = 0 .. 16) [
+    loop i:16 = 0 .. 16 [
         arr@[i] = i + 10;
     ]
     acc = bump!(4);
     other = bump!(5);
-    loop (i:16 = 0 .. 16) [
+    loop i:16 = 0 .. 16 [
         acc = acc + arr@[i];
     ]
     after = bump!(2);
@@ -27,8 +27,6 @@ fn run_test!(arr:16@) [
 ]
 
 fn main!() [
-    raw [
-        arr:16@ = mmap!(0, 4096, 3, 34, -1, 0);
-    ]
+        arr:16@ = mmap!(0, 4096, 3, 34, -1, 0)~;
     ret run_test!(arr);
 ]

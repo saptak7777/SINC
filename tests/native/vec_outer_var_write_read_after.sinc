@@ -5,7 +5,7 @@ extern fn mmap!();
 fn main!() [
     a = mmap!(0, 4096, 3, 34, -1, 0);
     x = 99;
-    loop (i:16 = 0 .. 16) [
+    loop i:16 = 0 .. 16 [
         x = i * 2 + 1;
         a@[i] = x;
     ]
@@ -13,7 +13,7 @@ fn main!() [
         ret x & 255;
     ]
     y = 7;
-    loop (j:16 = 0 .. 16) [
+    loop j:16 = 0 .. 16 [
         a@[j] = j;
         y = 13;
     ]

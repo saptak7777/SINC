@@ -21,7 +21,7 @@ fn main() [
     if (e == 40) [ score = score + 16; ]      // +16
 
     // In a loop
-    loop (i:10 = 0 .. 10) [
+    loop i:10 = 0 .. 10 [
         if ((i & 1) == 0) [
             score = score + 15; // 5 even numbers * 15 = 75
         ] else [

@@ -10,7 +10,7 @@
 
 ## Part II: The Chosen Trinity
 - [Chapter 5: The Effect System (!)](ch05_effect_system.md)
-- [Chapter 6: Linear Types & Borrowing (~)](ch06_linear_types.md)
+- [Chapter 6: Disjoint Handles & The (~) Escape Hatch](ch06_linear_types.md)
 - [Chapter 7: Refinement Types & Index Safety](ch07_refinement_types.md)
 
 ## Part III: Hardware & Memory

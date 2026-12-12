@@ -133,7 +133,7 @@ for bad_name in empty_0B bad_magic bad_ver code_len_0 code_len_gt_16M main_off_o
 done
 
 # Phase B Certificate Enforcement Gates (Loader Exit 45)
-printf 'fn main!(out:512@, s) [ raw [ p:512@ = s; p@[0] = 1; ] ret 0; ]\n' > "$BUILD_DIR/c_raw.sinc"
+printf 'fn main!(out:512@, s) [ p:512@ = s~; p@[0] = 1; ret 0; ]\n' > "$BUILD_DIR/c_raw.sinc"
 printf 'extern fn getpid!();\nfn main!(out:512@) [ ret getpid!(); ]\n' > "$BUILD_DIR/c_ext.sinc"
 printf 'fn main!(out:512@, in0:512@) [ in0@[0] = 1; ret 0; ]\n' > "$BUILD_DIR/c_win0.sinc"
 printf 'fn main!(out:510@) [ out@[0] = 1; ret 0; ]\n' > "$BUILD_DIR/c_unaligned.sinc"
@@ -142,7 +142,7 @@ printf 'fn main!(a, b, c, d, e, f) [ ret a + f; ]\n' > "$BUILD_DIR/c_6params.sin
 printf 'fn main!() [ ret 0; ]\n' > "$BUILD_DIR/c_0params.sinc"
 printf 'fn main!(out:512@) [ ret 0; ]\n' > "$BUILD_DIR/c_1param.sinc"
 printf 'fn main!(out:512@, a:512@, b:512@, c) [ ret 0; ]\n' > "$BUILD_DIR/c_4params.sinc"
-printf 'fn main!(out, in0:4096@, in1, shared, scalar) [ s = 0; loop (i:4096 = 0 .. 4096) [ s = s + in0@[i]; ] ret s; ]\n' > "$BUILD_DIR/ro_reduce.sinc"
+printf 'fn main!(out, in0:4096@, in1, shared, scalar) [ s = 0; loop i:4096 = 0 .. 4096 [ s = s + in0@[i]; ] ret s; ]\n' > "$BUILD_DIR/ro_reduce.sinc"
 
 for cname in c_raw c_ext c_win0 c_unaligned c_scalar_ptr c_6params c_0params c_1param c_4params; do
     "$SINC" "$BUILD_DIR/${cname}.sinc" "$BUILD_DIR/${cname}.safe"
@@ -159,7 +159,7 @@ check_exit "RO Reduce Gate (write_mask==0, out=0): Parity Exit 0" 0 "$BUILD_DIR/
 # Intra-Thread & Host Compile-Time Trinity Safety Gates
 printf 'fn bad(p) [\n    p@[0] = 1;\n    ret 0;\n]\nfn main() [ ret 0; ]\n' > "$BUILD_DIR/tr_pure_store.sinc"
 printf 'fn imp!(x) [ ret x; ]\nfn bad(x) [\n    ret imp!(x);\n]\nfn main() [ ret 0; ]\n' > "$BUILD_DIR/tr_pure_call.sinc"
-printf 'extern fn mmap!();\nfn eat!(b~:64@) [ ret b@[0]; ]\nfn main!() [\n    raw_p = mmap!(0, 4096, 3, 34, -1, 0);\n    if (raw_p < 1) [\n        ret 1;\n    ]\n    raw [\n        x:64@ = raw_p;\n    ]\n    a = eat!(x~);\n    b = eat!(x~);\n    ret a + b;\n]\n' > "$BUILD_DIR/tr_linear.sinc"
+printf 'extern fn mmap!();\nfn main!() [\n    raw_p = mmap!(0, 4096, 3, 34, -1, 0);\n    if (raw_p < 1) [\n        ret 1;\n    ]\n    x:64@ = raw_p~;\n    y = x;\n    ret y@[0];\n]\n' > "$BUILD_DIR/tr_linear.sinc"
 printf 'fn bad!(b:512@) [\n    b@[512] = 7;\n    ret 0;\n]\nfn main() [ ret 0; ]\n' > "$BUILD_DIR/tr_bounds.sinc"
 cat "$ROOT_DIR/steel/sys/sys.sinc" \
     "$ROOT_DIR/steel/sys/arena.sinc" \
@@ -170,7 +170,7 @@ cat "$ROOT_DIR/steel/sys/sys.sinc" \
 cat << 'EOF' >> "$BUILD_DIR/tr_host_alias.sinc"
 fn main!() [
     m = sys_mmap_dyn!(65536);
-    raw [ p:8192@ = m; ]
+    p:8192@ = m~;
     hdr = mtlc_create!(0, 0);
     ret mtlc_run!(hdr, p, p, 0, 0, 0, 8192);
 ]
@@ -178,7 +178,7 @@ EOF
 
 check_exit "Trinity Gate 1: Reject store mutation inside pure fn (Exit 14)" 14 "$SINC" "$BUILD_DIR/tr_pure_store.sinc" "$BUILD_DIR/tr1.safe"
 check_exit "Trinity Gate 2: Reject impure call inside pure fn (Exit 5)" 5 "$SINC" "$BUILD_DIR/tr_pure_call.sinc" "$BUILD_DIR/tr2.safe"
-check_exit "Trinity Gate 3: Reject linear resource double-consume (Exit 8)" 8 "$SINC" "$BUILD_DIR/tr_linear.sinc" "$BUILD_DIR/tr3.safe"
+check_exit "Trinity Gate 3: Reject unannotated handle copy (Exit 8)" 8 "$SINC" "$BUILD_DIR/tr_linear.sinc" "$BUILD_DIR/tr3.safe"
 check_exit "Trinity Gate 4: Reject :512 OOB write at compile time (Exit 15)" 15 "$SINC" "$BUILD_DIR/tr_bounds.sinc" "$BUILD_DIR/tr4.safe"
 check_exit "Host Alias Gate: Reject duplicate handle mtlc_run!(p, p) (Exit 8)" 8 "$SINC" "$BUILD_DIR/tr_host_alias.sinc" "$BUILD_DIR/tr5.safe"
 

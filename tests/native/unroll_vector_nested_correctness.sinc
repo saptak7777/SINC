@@ -3,8 +3,8 @@
 
 fn test_fir8!() [
     acc = 0;
-    loop (sample:16 = 0 .. 16) [
-        loop (tap:8 = 0 .. 8) [
+    loop sample:16 = 0 .. 16 [
+        loop tap:8 = 0 .. 8 [
             term = tap * 5 + 3;
             acc = acc + term;
         ]
@@ -14,8 +14,8 @@ fn test_fir8!() [
 
 fn test_nested!() [
     sum = 0;
-    loop (outer:16 = 0 .. 16) [
-        loop (k:4 = 0 .. 4) [
+    loop outer:16 = 0 .. 16 [
+        loop k:4 = 0 .. 4 [
             sum = sum + k * 3 + 1;
         ]
     ]

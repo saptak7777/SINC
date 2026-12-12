@@ -1,0 +1,30 @@
+// EXPECT: 42
+// Test: loop upper bound is snapshotted on entry in both static (emit_const!) and dynamic (IR_OP_UPDATE) paths
+extern fn mmap!();
+
+fn dyn_fill!(a:4@, n:4) [
+    sum = 0;
+    loop i:4 = 0 .. n [
+        n = 0;
+        a@[i] = i + 6;
+        sum = sum + a@[i];
+    ]
+    ret sum;
+]
+
+fn main!() [
+    raw_p = mmap!(0, 4096, 3, 34, -1, 0);
+    if (raw_p < 1) [
+        ret 1;
+    ]
+    buf:4@ = raw_p~;
+
+    n = 2;
+    acc = 0;
+    loop j:4 = 0 .. n [
+        n = 100;
+        acc = acc + (j + 10);
+    ]
+
+    ret acc + dyn_fill!(buf, 3);
+]

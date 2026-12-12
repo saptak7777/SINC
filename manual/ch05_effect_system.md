@@ -24,18 +24,18 @@ Every function in SINC is pure by default. A pure function is a mathematical cal
 
 When a function needs to mutate memory, write to a buffer, or execute a system call, it must be marked with a trailing exclamation mark `!` (e.g. `write_log!`).
 
-The compiler enforces two absolute rules on pure functions:
-1. **No Impure Calls (Compile Error 5)**: A pure function cannot call any `!` function.
+The compiler enforces strict effect isolation on pure (`non-!`) functions:
+1. **No Mutating / Impure Calls (Compile Error 5)**: A pure function cannot call any `!` (`EFFECT_WRITE` / `EFFECT_BARRIER` / `EFFECT_EXTERNAL`) function. *(Pure functions **can** call `EFFECT_READ` read-only functions.)*
    ```sinc
    fn pure_calc(x) [
-       write_log!(x); // Error 5: pure function cannot call impure function
+       write_log!(x); // Error 5: pure function cannot call impure '!' function
        ret x + 1;
    ]
    ```
-2. **No Memory Writes via `@` (Compile Error 14)**: A pure function cannot mutate memory addresses or buffers (`ptr@ = val;` or `ptr@[i] = val;`).
+2. **No Memory Writes or Raw/Unchecked Escapes (Compile Error 14)**: A pure function cannot mutate memory (`ptr@ = val;` or `ptr@[i] = val;`), cannot dereference untyped raw pointers, and cannot use `~`. *(Reading bounded `:N@` handles cleanly—such as `fn peek(buf:64@, idx:64) [ ret buf@[idx]; ]`—is permitted in pure functions!)*
    ```sinc
-   fn store_pure(ptr, val) [
-       ptr@ = val; // Error 14: pure function cannot write to memory
+   fn store_pure(ptr:8@, val) [
+       ptr@[0] = val; // Error 14: pure function cannot write to memory
        ret 0;
    ]
    ```
@@ -53,9 +53,9 @@ If you call a pure function inside a loop, and the arguments do not change betwe
 
 ```sinc
 // SINC code
-loop (i = 0 .. 100) [
+loop i = 0 .. 100 [
     val = calculate_constant_pure(42);
-    ptr@[i * 8] = val;
+    ptr@[i] = val;
 ]
 ```
 
@@ -63,8 +63,8 @@ Behind the scenes, because `calculate_constant_pure` is pure and its arguments a
 
 ```sinc
 val = calculate_constant_pure(42);
-loop (i = 0 .. 100) [
-    ptr@[i * 8] = val;
+loop i = 0 .. 100 [
+    ptr@[i] = val;
 ]
 ```
 

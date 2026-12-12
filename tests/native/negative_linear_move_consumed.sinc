@@ -1,16 +1,13 @@
 // COMPILE_ERROR: 8
-// Test: Moving a linear resource transfers linearity and marks original variable consumed
+// Test: Aliasing a handle without ~ into an annotated handle is rejected at compile time
 extern fn mmap!();
 
 fn main!() [
     raw_p = mmap!(0, 4096, 3, 34, -1, 0);
-    if (raw_p < 1) [
+    if raw_p < 1 [
         ret 1;
     ]
-    raw [
-        packet:8@ = raw_p;
-    ]
-    p = packet~;
-    again = packet~;
-    ret p@[0] + again@[0];
+    packet:8@ = raw_p~;
+    p:8@ = packet;
+    ret p@[0];
 ]

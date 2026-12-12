@@ -19,7 +19,7 @@ fn stream_read_byte!(stream) [
     cursor = stream.STREAM_CURSOR;
     if (cursor == stream.STREAM_LEN) [ ret -1; ]
     ptr = stream.STREAM_PTR;
-    ch = ptr@[cursor * 1];
+    ch = ptr@1[cursor];
     stream.STREAM_CURSOR = cursor + 1;
     ret ch;
 ]
@@ -28,13 +28,13 @@ fn stream_peek_byte!(stream, offset) [
     pos = stream.STREAM_CURSOR + offset;
     if (!(pos < stream.STREAM_LEN)) [ ret -1; ]
     ptr = stream.STREAM_PTR;
-    ret ptr@[pos * 1];
+    ret ptr@1[pos];
 ]
 
 fn stream_write_byte!(stream, byte_val) [
     cursor = stream.STREAM_CURSOR;
     ptr = stream.STREAM_PTR;
-    ptr@[cursor * 1] = byte_val & 255;
+    ptr@1[cursor] = byte_val & 255;
     stream.STREAM_CURSOR = cursor + 1;
     ret 0;
 ]

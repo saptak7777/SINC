@@ -5,7 +5,7 @@ fn poly(x) [
 
 fn main() [
     sum = 0;
-    loop (i:10 = 0 .. 10) [
+    loop i:10 = 0 .. 10 [
         sum = sum + poly(i);
     ]
     ret sum & 255;

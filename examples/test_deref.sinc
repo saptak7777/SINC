@@ -1,6 +1,6 @@
 fn main(ptr) [
     val1 = (ptr)@;
     idx = 1;
-    val2 = ptr@[idx * 8];
+    val2 = ptr@[idx];
     ret val1 + val2;
 ]

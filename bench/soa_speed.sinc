@@ -1,34 +1,29 @@
 extern fn mmap!();
 
-fn bench_soa_kernel!(pos_x:8192@, vel_x:8192@, pos_y:8192@, vel_y:8192@) [
+fn bench_soa!() [
+    arena = mmap!(0, 262144, 3, 34, -1, 0);
+    pos_x:8192@ = arena~;
+    vel_x:8192@ = (arena + 65536)~;
+    pos_y:8192@ = (arena + 131072)~;
+    vel_y:8192@ = (arena + 196608)~;
+
     // Initialize 8192 particles across 4 columnar SoA streams
-    loop (i:8192 = 0 .. 8192) [
-        pos_x@[i * 8] = i;
-        vel_x@[i * 8] = 1;
-        pos_y@[i * 8] = i * 2;
-        vel_y@[i * 8] = 2;
+    loop i:8192 = 0 .. 8192 [
+        pos_x@[i] = i;
+        vel_x@[i] = 1;
+        pos_y@[i] = i * 2;
+        vel_y@[i] = 2;
     ]
 
     // High-performance SoA kinematics simulation loop (5000 steps)
-    loop (step:5000 = 0 .. 5000) [
-        loop (i:8192 = 0 .. 8192) [
-            pos_x@[i * 8] = pos_x@[i * 8] + vel_x@[i * 8];
-            pos_y@[i * 8] = pos_y@[i * 8] + vel_y@[i * 8];
+    loop step:5000 = 0 .. 5000 [
+        loop i:8192 = 0 .. 8192 [
+            pos_x@[i] = pos_x@[i] + vel_x@[i];
+            pos_y@[i] = pos_y@[i] + vel_y@[i];
         ]
     ]
 
     // Checksum: boundary particles reduction
-    checksum = pos_x@[0] + pos_x@[8191 * 8] + pos_y@[0] + pos_y@[8191 * 8];
+    checksum = pos_x@[0] + pos_x@[8191] + pos_y@[0] + pos_y@[8191];
     ret checksum & 255;
-]
-
-fn bench_soa!() [
-    arena = mmap!(0, 262144, 3, 34, -1, 0);
-    raw [
-        pos_x:8192@ = arena;
-        vel_x:8192@ = arena + 65536;
-        pos_y:8192@ = arena + 131072;
-        vel_y:8192@ = arena + 196608;
-    ]
-    ret bench_soa_kernel!(pos_x, vel_x, pos_y, vel_y);
 ]

@@ -22,7 +22,7 @@ fn parser_advance!(ctx) [
     lexer_next_token!(state, ctx@[4], ctx@[5], ctx@[6], out_token);
     if (out_token.TOK_TYPE == 9) [
         cursor = state.LEX_CURSOR;
-        if (state.LEX_SRC_PTR@[cursor * 1] == 251) [
+        if (state.LEX_SRC_PTR@1[cursor] == 251) [
             sym_id           = out_token.TOK_VAL;
             tok_flags        = out_token.TOK_FLAGS;
             state.LEX_CURSOR = cursor + 1;
@@ -39,7 +39,7 @@ fn parser_advance!(ctx) [
             ] else [
                 h_flag = 0;
                 ncur   = state.LEX_CURSOR;
-                if (state.LEX_SRC_PTR@[ncur * 1] == 126) [
+                if (state.LEX_SRC_PTR@1[ncur] == 126) [
                     h_flag           = FLAG_HANDLE;
                     state.LEX_CURSOR = ncur + 1;
                 ]
@@ -79,7 +79,6 @@ fn parse_ret!(ctx, bindings) [
 // ---------------------------------------------------------------------------
 fn parse_loop!(ctx, bindings) [
     out_token = parser_advance!(ctx);
-    parser_expect!(ctx, 244, 7);
 
     tok_flags = out_token.TOK_FLAGS;
     if ((tok_flags & FLAG_HANDLE) != 0) [
@@ -90,56 +89,42 @@ fn parse_loop!(ctx, bindings) [
 
     parser_expect!(ctx, 117, 7);
 
-    s_cnt     = ctx@[19];
     start_val = parse_expr!(18, ctx, bindings);
-    start_k   = 4294967295;
-    cur_cnt   = ctx@[19];
-    if ((cur_cnt > s_cnt) & ((ctx@[8]@[(cur_cnt * 4 - 4)] & 255) == 1)) [
-        start_k = ctx@[8]@[(cur_cnt * 4 - 2)];
-    ]
 
     parser_expect!(ctx, 128, 7);
 
-    e_cnt   = ctx@[19];
     end_val = parse_expr!(0, ctx, bindings);
-    end_k   = 4294967295;
-    cur_cnt = ctx@[19];
-    if ((cur_cnt > e_cnt) & ((ctx@[8]@[(cur_cnt * 4 - 4)] & 255) == 1)) [
-        end_k = ctx@[8]@[(cur_cnt * 4 - 2)];
-    ]
 
-    parser_expect!(ctx, 245, 7);
+    s_m  = ctx@[17]@[start_val];
+    s_lo = s_m & 4294967295;
+    s_hi = (s_m >> 32) & 268435455;
+    e_m  = ctx@[17]@[end_val];
+    e_lo = e_m & 4294967295;
+    e_hi = (e_m >> 32) & 268435455;
+    no_h = ((s_m | e_m) & META_HANDLE) == 0;
 
     loop_payload = 0;
     loop_w3      = 0;
-    if ((start_k != 4294967295) & (end_k != 4294967295) & (!(start_k < 0)) & (!(end_k < start_k))) [
-        tc = end_k - start_k;
-        if ((type_payload > 0) & (end_k > type_payload)) [
+    if (no_h & (s_hi == (s_lo + 1)) & (e_hi == (e_lo + 1)) & (e_lo > s_lo)) [
+        if ((type_payload > 0) & (e_lo > type_payload)) [
             sys_exit!(17);
         ]
-        if (tc < 2147483648) [
-            loop_payload = start_k | (tc << 32);
-        ]
-        if (end_k < 268435456) [
-            loop_w3 = start_k | (end_k << 32);
-        ]
+        loop_payload = s_lo | ((e_lo - s_lo) << 32);
+        loop_w3      = s_lo | (e_lo << 32);
+        end_val      = emit_const!(ctx, e_lo);
     ] else [
-        if (type_payload > 0) [
-            end_hi = (ctx@[17]@[end_val] >> 32) & 268435455;
-            if (((((start_k != 4294967295) & (!(start_k < 0))) | (((ctx@[17]@[start_val] >> 32) & 268435455) > 0)) != 0) & (end_hi > 0)) [
-                if (end_hi > type_payload) [
-                    sys_exit!(17);
-                ]
-                loop_w3 = type_payload << 32;
-            ] else [
-                type_payload = 0;
+        if ((type_payload > 0) & no_h & (s_hi > s_lo) & (e_hi > e_lo)) [
+            if ((e_hi - 1) > type_payload) [
+                sys_exit!(17);
             ]
+            loop_w3 = type_payload << 32;
         ]
+        end_val = ir_emit_raw!(ctx, IR_OP_UPDATE, 0, -1, end_val, -1, 0, e_m);
     ]
 
     loop_val            = ir_emit_raw!(ctx, IR_OP_UPDATE, 0, -1, start_val, -1, 0, loop_w3);
     ctx@[17]@[loop_val] = loop_w3;
-    bindings_touch!(ctx@[15], bindings, ctx@[17], sym_id, 1, loop_val);
+    bindings_set!(ctx@[15], bindings, sym_id, loop_val);
 
     entry_cond       = ir_emit_raw!(ctx, IR_OP_CMP, 2, -1, loop_val, end_val, 0, 2 << 32);
     entry_branch_idx = ir_emit_raw!(ctx, IR_OP_COND_BR, 0, 65535, entry_cond, loop_val, 0, loop_payload);
@@ -147,10 +132,7 @@ fn parse_loop!(ctx, bindings) [
     journal = ctx@[15];
     mark    = journal@[0];
     parse_block!(ctx, bindings);
-    loop_lin = bindings_branch_close!(journal, bindings, mark, -1, ctx@[17]);
-    if (loop_lin != 0) [
-        sys_exit!(3);
-    ]
+    bindings_scope_close!(journal, bindings, mark);
 
     one_const = ir_emit_raw!(ctx, IR_OP_CONST, 0, -1, -1, -1, 1, 1 | (2 << 32));
     inc_val   = ir_emit_raw!(ctx, IR_OP_BIN, 0, -1, loop_val, one_const, 0, 0);
@@ -214,13 +196,13 @@ fn parse_extern!(ctx, ext_cnt, func_by_sym) [
 
     ext_idx = ext_cnt@[0];
     desc    = arena_alloc_words!(ctx@[0], 15);
-    loop (d_idx:15 = 0 .. 15) [
+    loop d_idx:15 = 0 .. 15 [
         desc@[d_idx] = 0;
     ]
 
     desc@[8]             = sym_id;
     desc@[10]            = 0 - ((ext_idx + 1) * 32);
-    desc@[12]            = 1024 | (EFFECT_EXTERNAL << 2);
+    desc@[12]            = 256 | EFFECT_EXTERNAL;
     if (func_by_sym@[sym_id] > 4095) [
         sys_exit!(6);
     ]
@@ -237,7 +219,7 @@ fn parse_block!(ctx, bindings) [
     parser_expect!(ctx, 246, 7);
     has_ret = 0;
 
-    loop (i:1000000 = 0 .. 1000000) [
+    loop i:1000000 = 0 .. 1000000 [
         tok_type = out_token.TOK_TYPE;
         if (tok_type == 247) [
             parser_advance!(ctx);
@@ -256,19 +238,7 @@ fn parse_block!(ctx, bindings) [
                 if (tok_type == 6) [
                     parse_loop!(ctx, bindings);
                 ] else [
-                    if (tok_type == 2) [
-                        if (ctx@[11] != 0) [
-                            sys_exit!(14);
-                        ]
-                        ctx@[7] = ctx@[7] | 1024;
-                        old_raw = ctx@[20];
-                        ctx@[20] = 1;
-                        parser_advance!(ctx);
-                        has_ret = has_ret | parse_block!(ctx, bindings);
-                        ctx@[20] = old_raw;
-                    ] else [
-                        parse_assign_or_expr_stmt!(ctx, bindings);
-                    ]
+                    parse_assign_or_expr_stmt!(ctx, bindings);
                 ]
             ]
         ]
@@ -282,12 +252,13 @@ fn parse_block!(ctx, bindings) [
 // ---------------------------------------------------------------------------
 fn parse_if!(ctx, bindings) [
     parser_advance!(ctx);
-    branch_idx = ir_emit_raw!(ctx, IR_OP_COND_BR, 0, 65535, parse_expr!(0, ctx, bindings), -1, 0, 0);
+    cond_val   = parse_expr!(0, ctx, bindings);
+    branch_idx = ir_emit_raw!(ctx, IR_OP_COND_BR, 0, 65535, cond_val, -1, 0, 0);
     journal    = ctx@[15];
     mark       = journal@[0];
     then_ret   = parse_block!(ctx, bindings);
     then_idx   = ir_emit_raw!(ctx, IR_OP_BR, 0, 65535, -1, -1, 0, 0);
-    then_lin   = bindings_branch_close!(journal, bindings, mark, -1, ctx@[17]);
+    bindings_scope_close!(journal, bindings, mark);
     out_token  = ctx@[3];
     else_ret   = 0;
     if (out_token.TOK_TYPE == 7) [
@@ -297,11 +268,11 @@ fn parse_if!(ctx, bindings) [
         ] else [
             else_ret = parse_block!(ctx, bindings);
         ]
+        bindings_scope_close!(journal, bindings, mark);
         ir_emit_raw!(ctx, IR_OP_BR, 0, 65535, -1, -1, ctx@[19] + 1, 0);
     ]
     ir_patch_cond_br!(ctx@[8], branch_idx, branch_idx + 1, then_idx + 1);
     ctx@[8]@[(then_idx * 4 + 2)] = ctx@[19];
-    bindings_branch_close!(journal, bindings, mark, then_lin, ctx@[17]);
     ret then_ret & else_ret;
 ]
 
@@ -309,6 +280,7 @@ fn parse_if!(ctx, bindings) [
 // parse_assign_or_expr_stmt!
 // ---------------------------------------------------------------------------
 fn parse_assign_or_expr_stmt!(ctx, bindings) [
+    ctx@[20]    = 0;
     start_count = ctx@[19];
     out_token   = ctx@[3];
     if (out_token.TOK_TYPE == 9) [
@@ -322,31 +294,39 @@ fn parse_assign_or_expr_stmt!(ctx, bindings) [
                 sys_exit!(7);
             ]
             parser_advance!(ctx);
-            rhs_val  = parse_expr!(0, ctx, bindings);
-            old_w0   = bindings@[lhs_sym];
-            old_st   = old_w0 & 255;
-            old_val  = (old_w0 >> 8) & 16777215;
-            old_meta = (old_st == 1) * ctx@[17]@[old_val];
-            rhs_m    = ctx@[17]@[rhs_val];
-            is_lin   = 0;
-            lhs_meta = 0;
+            rhs_val     = parse_expr!(0, ctx, bindings);
+            rhs_trusted = (ctx@[20] == (rhs_val + 1));
+            old_w0      = bindings@[lhs_sym];
+            old_st      = old_w0 & 255;
+            old_val     = (old_w0 >> 8) & 16777215;
+            old_meta    = (old_st == 1) * ctx@[17]@[old_val];
+            rhs_m       = ctx@[17]@[rhs_val];
+            is_lin      = 0;
+            lhs_meta    = 0;
             if ((lhs_bound == 0) & (lhs_handle == 0) & ((old_meta & META_BOUNDED) != 0)) [
                 lhs_bound = (old_meta >> 32) & 268435455;
             ]
+            if (((rhs_m & META_HANDLE) != 0) & (rhs_trusted == 0)) [
+                sys_exit!(8);
+            ]
             if ((lhs_handle != 0) | (lhs_bound > 0)) [
-                want_m   = (lhs_bound << 32) | (lhs_handle * META_HANDLE);
-                check_meta_compat!(want_m, rhs_m | (((ctx@[20] != 0) & (rhs_m == 0) & lhs_handle) * want_m));
-                is_lin   = lhs_handle;
-                lhs_meta = want_m | (lhs_handle * (META_LINEAR | (rhs_m & 255))) | ((lhs_handle == 0) * META_BOUNDED);
+                want_m = (lhs_bound << 32) | (lhs_handle * META_HANDLE);
+                if ((lhs_handle != 0) & ((rhs_m & META_HANDLE) == 0) & (rhs_trusted != 0)) [
+                    rhs_m = want_m;
+                ]
+                check_meta_compat!(want_m, rhs_m);
+                is_lin = lhs_handle;
+                if (lhs_handle != 0) [
+                    lhs_meta = want_m | (rhs_m & 255);
+                ] else [
+                    lhs_meta = want_m | META_BOUNDED;
+                ]
             ] else [
-                if ((rhs_m & META_LINEAR) != 0) [
+                if ((rhs_m & META_HANDLE) != 0) [
                     is_lin    = 1;
                     lhs_bound = (rhs_m >> 32) & 268435455;
                     lhs_meta  = rhs_m;
                 ] else [
-                    if ((rhs_m & META_HANDLE) != 0) [
-                        sys_exit!(8);
-                    ]
                     if (old_st != 1) [
                         lhs_meta = rhs_m & 1152921504606846975;
                     ]
@@ -356,7 +336,7 @@ fn parse_assign_or_expr_stmt!(ctx, bindings) [
             if ((old_st != 1) | (is_lin != 0)) [
                 lhs_val = fresh_val!(ctx@[9]);
             ]
-            bindings_touch!(ctx@[15], bindings, ctx@[17], lhs_sym, 1, lhs_val);
+            bindings_set!(ctx@[15], bindings, lhs_sym, lhs_val);
             ctx@[17]@[lhs_val] = lhs_meta;
             ir_emit_raw!(ctx, IR_OP_UPDATE | (is_lin * FLAG_LINEAR_NO_ALIAS), old_st == 1, lhs_val, rhs_val, -1, 0, lhs_bound << 32);
             parser_expect!(ctx, 250, 5);
@@ -384,6 +364,9 @@ fn parse_assign_or_expr_stmt!(ctx, bindings) [
         if ((last_w0 & 255) != 2) [
             sys_exit!(7);
         ]
+        if (ctx@[11] != 0) [
+            sys_exit!(14);
+        ]
         w1               = tape@[(last_inst + 1)];
         tape@[last_inst] = 0;
         ir_emit_raw!(ctx, IR_OP_STORE_IND | (last_w0 & FLAG_LINEAR_NO_ALIAS), (last_w0 >> 8) & 255, rhs_val, w1 & 4294967295, (w1 >> 32) & 4294967295, tape@[(last_inst + 2)], tape@[(last_inst + 3)]);
@@ -402,7 +385,7 @@ fn parse_function_params!(ctx, bindings, func_sym_id) [
     arena       = ctx@[0];
     p_specs     = arena.ARENA_NEXT;
     p_idx       = 0;
-    loop (p:15 = 0 .. 15) [
+    loop p:15 = 0 .. 15 [
         if (out_tok.TOK_TYPE == 245) [
             if (p_idx == 0) [
                 ret 0;
@@ -415,19 +398,28 @@ fn parse_function_params!(ctx, bindings, func_sym_id) [
         ]
         tok_flags    = out_tok.TOK_FLAGS;
         sym          = parser_expect!(ctx, 9, 1);
-        lin          = (tok_flags & FLAG_LINEAR) == 0;
         type_payload = tok_flags >> 32;
         is_handle    = (tok_flags & FLAG_HANDLE) != 0;
         if ((func_by_sym@[func_sym_id] > 0) & (func_by_sym@[func_sym_id] < 4096) & ((type_payload > 0) | (is_handle != 0))) [
             sys_exit!(15);
         ]
 
-        p_val            = fresh_val!(ctx@[9]);
-        p_meta           = (type_payload << 32) | (((type_payload > 0) & (is_handle == 0)) * META_BOUNDED) | (is_handle * (META_HANDLE | (lin * META_LINEAR) | (((type_payload > 0) & (p_idx < 8)) << p_idx)));
+        p_val  = fresh_val!(ctx@[9]);
+        p_meta = type_payload << 32;
+        if (is_handle != 0) [
+            p_meta = p_meta | META_HANDLE;
+            if ((type_payload > 0) & (p_idx < 8)) [
+                p_meta = p_meta | (1 << p_idx);
+            ]
+        ] else [
+            if (type_payload > 0) [
+                p_meta = p_meta | META_BOUNDED;
+            ]
+        ]
         ctx@[17]@[p_val] = p_meta;
         p_specs@[p_idx]  = p_meta;
         p_idx            = p_idx + 1;
-        bindings_touch!(ctx@[15], bindings, ctx@[17], sym, 1, p_val);
+        bindings_set!(ctx@[15], bindings, sym, p_val);
 
         if (out_tok.TOK_TYPE == 252) [
             parser_advance!(ctx);
@@ -468,7 +460,7 @@ fn parse_function!(ctx) [
     func_desc@[4]  = p_specs;
     func_desc@[5]  = param_cnt;
     func_desc@[8]  = func_sym_id;
-    func_desc@[12] = 1024 | (((ctx@[11] == 0) * EFFECT_EXTERNAL) << 2);
+    func_desc@[12] = 256 | ((ctx@[11] == 0) * EFFECT_EXTERNAL);
     if (func_sym_id < ctx@[5]) [
         prev = ctx@[18]@[func_sym_id];
         if ((prev > 4095) | ((prev > 0) & (prev != (param_cnt + 1)))) [
@@ -481,7 +473,6 @@ fn parse_function!(ctx) [
     ctx@[8]  = tape_ptr;
     ctx@[7]  = 0;
     ctx@[19] = 0;
-    ctx@[20] = 0;
 
     glb_call_tbl     = ctx@[12];
     call_cnt_ptr     = ctx@[13];
@@ -508,9 +499,8 @@ fn parse_function!(ctx) [
 
     arena.ARENA_NEXT = tape_ptr + (final_count * 32);
 
-    has_br         = ctx@[7] & 1;
-    is_leaf        = (has_br == 0) & ((ctx@[7] & 2) == 0);
-    fn_eff         = (ctx@[7] >> 2) & 255;
+    has_br         = (ctx@[7] >> 24) & 1;
+    is_leaf        = (ctx@[7] >> 24) == 0;
     func_desc@[0]  = tape_ptr;
     func_desc@[1]  = final_count;
     func_desc@[2]  = val_id_counter_ptr@[0];
@@ -518,7 +508,7 @@ fn parse_function!(ctx) [
     func_desc@[7]  = loc_calls;
     func_desc@[9]  = 0;
     func_desc@[10] = 0;
-    func_desc@[12] = is_leaf | (has_br << 1) | (fn_eff << 2) | (ctx@[7] & 523264);
+    func_desc@[12] = (ctx@[7] & 16777215) | (is_leaf << 24) | (has_br << 25);
     ret func_desc;
 ]
 
@@ -540,12 +530,12 @@ fn parse_program!(ctx) [
     ext_cnt@[0] = 0;
     out_token   = ctx@[3];
 
-    loop (i:100000 = 0 .. 100000) [
+    loop i:100000 = 0 .. 100000 [
         tok_type = out_token.TOK_TYPE;
 
         if (tok_type == 0) [
             sym_cnt = ctx@[6]@[0];
-            loop (si:4096 = 0 .. sym_cnt) [
+            loop si:4096 = 0 .. sym_cnt [
                 if ((func_by_sym@[si] > 0) & (func_by_sym@[si] < 4096)) [
                     sys_exit!(6);
                 ]

@@ -12,7 +12,7 @@ fn dce_mark_inst_operands!(w0, w1, w2, call_table, regs_ptr) [
         word_idx = w2 * 3;
         argc = call_table@[(word_idx + 1)] & 4294967295;
         args_ptr = call_table@[(word_idx + 2)];
-        loop (j:10000000 = 0 .. argc) [
+        loop j:10000000 = 0 .. argc [
             arg_reg = args_ptr@[j];
             regs_ptr@[arg_reg] = 1;
         ]
@@ -44,17 +44,17 @@ fn ir_dce!(func, global_scratch_tape) [
     call_table = func@[6];
     live_regs_ptr = global_scratch_tape;
     read_regs_ptr = global_scratch_tape + ((max_reg + 1) * 8);
-    loop (i:10000000 = 0 .. (max_reg + 1)) [
+    loop i:10000000 = 0 .. (max_reg + 1) [
         live_regs_ptr@[i] = 0;
         read_regs_ptr@[i] = 0;
     ]
     // 1. Identify all read registers in single forward sweep
-    loop (idx:10000000 = 0 .. tape_len) [
+    loop idx:10000000 = 0 .. tape_len [
         offset = idx * 4;
         dce_mark_inst_operands!(tape_ptr@[offset], tape_ptr@[(offset + 1)], tape_ptr@[(offset + 2)], call_table, read_regs_ptr);
     ]
     // 2. Backward DCE sweep with back-edge loop-carried marking & in-place NOP mutation
-    loop (i:10000000 = 0 .. tape_len) [
+    loop i:10000000 = 0 .. tape_len [
         idx = (tape_len - 1) - i;
         offset = idx * 4;
         w0 = tape_ptr@[offset];
@@ -66,23 +66,13 @@ fn ir_dce!(func, global_scratch_tape) [
             if ((opcode != 7) & (opcode != 8) & (opcode != 10) & (opcode != 11)) [
                 dst = (w0 >> 16) & 65535;
             ]
-            if ((opcode == 10) | (opcode == 11)) [
-                target = 4294967295;
-                loop (ti:2 = 0 .. (opcode - 9)) [
-                    tgt = (w2 >> (ti * 32)) & 4294967295;
-                    if (tgt < idx) [
-                        if ((target == 4294967295) | (tgt < target)) [
-                            target = tgt;
-                        ]
-                    ]
-                ]
-                if (target != 4294967295) [
-                    loop (k:10000000 = target .. idx) [
-                        k_dst = (tape_ptr@[(k * 4)] >> 16) & 65535;
-                        if (k_dst != 65535) [
-                            if (read_regs_ptr@[k_dst] != 0) [
-                                live_regs_ptr@[k_dst] = 1;
-                            ]
+            if ((opcode == 11) & ((w2 & 4294967295) < idx)) [
+                target = w2 & 4294967295;
+                loop k:10000000 = target .. idx [
+                    k_dst = (tape_ptr@[(k * 4)] >> 16) & 65535;
+                    if (k_dst != 65535) [
+                        if (read_regs_ptr@[k_dst] != 0) [
+                            live_regs_ptr@[k_dst] = 1;
                         ]
                     ]
                 ]

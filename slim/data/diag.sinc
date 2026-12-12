@@ -40,15 +40,15 @@ const TAG_WRAPPER     = 16;
 
 fn diag_poke_ch!(buf, off_ptr, ch) [
     idx = off_ptr@[0];
-    buf@[idx * 1] = ch;
+    buf@1[idx] = ch;
     off_ptr@[0] = idx + 1;
     ret 0;
 ]
 
 fn diag_poke_str!(buf, off_ptr, str_ptr, len) [
     if (len > 0) [
-        loop (i:10000 = 0 .. len) [
-            ch = str_ptr@[i * 1];
+        loop i:10000 = 0 .. len [
+            ch = str_ptr@1[i];
             diag_poke_ch!(buf, off_ptr, ch);
         ]
     ]

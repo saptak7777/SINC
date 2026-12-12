@@ -12,7 +12,7 @@ fn calc_pure(x, y) [
 // 2. Loop with invariant arithmetic (tests LICM hoisting & tape rebuild)
 fn test_licm(n, inv_a, inv_b) [
     sum = 0;
-    loop (i:100 = 0 .. n) [
+    loop i:100 = 0 .. n [
         // inv_math is loop-invariant: should be hoisted by loops.sinc
         inv_math = inv_a * 3 + inv_b * 7;
         sum = sum + i + inv_math;
@@ -32,7 +32,7 @@ fn test_erls_select(flag, val_a, val_b) [
 // 4. Small constant trip count loop (tests unroll.sinc constant unrolling)
 fn test_unroll() [
     total = 0;
-    loop (k:8 = 0 .. 8) [
+    loop k:8 = 0 .. 8 [
         total = total + k;
     ]
     ret total; // 0 + 1 + 2 + 3 + 4 + 5 + 6 + 7 = 28

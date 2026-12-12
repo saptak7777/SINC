@@ -4,7 +4,7 @@ extern fn mmap!();
 
 fn main!() [
     a = mmap!(0, 4096, 3, 34, -1, 0);
-    loop (i:16 = 0 .. 16) [
+    loop i:16 = 0 .. 16 [
         t = i + 1;
         a@[i] = -t;
     ]

@@ -9,7 +9,7 @@ fn zero_iter(k) [
 
 fn main() [
     n = zero_iter(1);
-    loop (i:8 = 0 .. n) [
+    loop i:8 = 0 .. n [
         x:8 = 3;
     ]
     ret x;

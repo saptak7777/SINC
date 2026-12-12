@@ -24,40 +24,37 @@ Every value in SINC is a 64-bit word, so pointers are not special types. The pos
 The `@` sigil can be attached to any variable or expression:
 *   **Base dereference (`ptr@`)**: Reads or writes the 8-byte word at the address in `ptr`.
 *   **Word indexing (`ptr@[i]`)**: Reads or writes the `i`-th 8-byte word. SINC scales `i` by 8 automatically (`[ptr + i * 8]`).
-*   **Byte indexing (`ptr@[i * 1]`)**: Reads or writes a single byte at byte offset `i` (`* 2` and `* 4` scaling are also supported).
+*   **Scaled / Byte indexing (`ptr@1[i]`, `ptr@2[i]`, `ptr@4[i]`)**: Reads or writes 1-, 2-, or 4-byte strides using explicit scale prefix before `[` (`*` inside `[...]` is always normal multiplication!).
 *   **Expression dereference (`(base + 8)@`)**: Dereferences a parenthesized address calculation.
 
 When reading from a dereference (`val = ptr@;` or `val = ptr@[i];`), the compiler generates a load instruction. When assigning to it (`ptr@ = val;` or `ptr@[i] = val;`), the compiler generates a store instruction.
 
 In function signatures, parameters holding base memory addresses are declared plainly (e.g. `fn process!(ptr, count)`). You dereference the pointer inside the function body using postfix `@` (`ptr@`), subscript indexing (`ptr@[i]`), or constant lenses (`ptr.LENS`).
 
-### Indexing Syntax and Parentheses
+### Expression Indexing Without Extra Parentheses
 
-Arithmetic inside index brackets requires parentheses because `@[...]` binds tighter than `+` and `*`:
+In `v0.0.3`, scale lives **before** the bracket (`@1[...]`, `@[...]` defaults to scale `8`), so full expressions work cleanly inside brackets with no outer `(...)` needed:
 
 ```sinc
-// Parenthesize arithmetic expressions inside index brackets:
-val = arr@[(i + 1)];
-
-// Or compute the index into a variable beforehand:
-idx = i + 1;
-arr@[idx] = val;
+// Expressions parse directly inside index brackets ('*' is always normal multiply):
+val     = arr@[i + 1];
+byte_v  = buf@1[row * 16 + col];
 ```
 
 ---
 
-## Pointer Tiers: Refined `:BOUND` Slices vs. Raw Dynamic Pointers
+## Pointer Tiers: Refined `:N@` Handles vs. Raw Unbounded Pointers
 
 Memory access in SINC operates in two distinct architectural tiers:
 
-### Tier 1: Refined `:BOUND` Slices (Statically Bounds-Checked)
-When a pointer or loop variable is declared with an explicit upper bound (e.g. `buf:64` or `loop (i:128 = 0 .. count)`), SINC's frontend activates static range refinement:
-* Every load and store (`buf@[idx]`) is checked against the known bound at compile time.
-* If an index exceeds or cannot be proven to fit within `0 .. BOUND - 1`, the compiler rejects the program immediately with **Exit Code 15** (`Index Out Of Bounds`).
-* Refined variables carry linear ownership semantics: assigning or passing a refined slice transfers ownership, preventing accidental double consumption or data corruption.
+### Tier 1: Refined `:N@` Handles (Statically Bounds-Checked & Disjoint)
+When a pointer is declared as a typed handle (`buf:64@`) and paired with a bounded index (`i:64`, `loop i:64 = 0 .. 64`, or interval arithmetic like `br:4 * 16 + c:16`), SINC activates static range refinement:
+* Every load and store (`buf@[idx]`) is proven in `[0..N)` at compile time.
+* If an index exceeds or cannot be proven to fit within `0 .. N - 1` (without `~`), the compiler rejects the program immediately with **Exit Code 15** (`Index Out Of Bounds`).
+* `:N@` handles are non-aliasing (`FLAG_LINEAR_NO_ALIAS`): aliasing (`b = a;` or `f!(a, a)`) is rejected with **Exit Code 8** unless overridden with `~`.
 
-### Tier 2: Raw Dynamic Pointers (Unchecked by Design)
-When memory is allocated dynamically via bump arenas (`arena_alloc_words!`) or OS `sys_mmap!` without a bound suffix, the pointer has `rng == 0`:
-* Raw pointers represent unchecked low-level memory buffers (tapes, hash tables, bytecode emit buffers).
-* They allow unbounded pointer arithmetic, arbitrary offset arithmetic, and aliasing necessary for systems programming, runtime kernels, and compiler internals.
-* No compile-time bounds checks are synthesized for raw pointers; bounds management is the responsibility of the allocator and loop termination invariants.
+### Tier 2: Raw Unbounded Pointers (Unchecked by Design, `!`-Only)
+When memory is allocated dynamically via bump arenas (`arena_alloc_words!`) or OS `sys_mmap!` without a `:N@` annotation:
+* Raw pointers represent low-level buffers (`tapes`, hash tables, machine code emitters) inside `!` functions.
+* They permit arbitrary offset arithmetic and forging into `:N@` handles via `~` (`buf:64@ = arena~;`), setting `has_raw = 1` in `.safe v2`.
+* Pure (`non-!`) functions cannot read or write raw pointers (**Exit Code 14**).

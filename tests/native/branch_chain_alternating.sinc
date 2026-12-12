@@ -2,7 +2,7 @@
 // Test: Alternating bitmask branches inside a loop
 fn main() [
     total = 0;
-    loop (i:100 = 0 .. 100) [
+    loop i:100 = 0 .. 100 [
         if ((i & 1) == 0) [
             total = total + 1;
         ] else [

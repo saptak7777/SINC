@@ -48,19 +48,19 @@ fn mtlc_write_sib_path!(path_buf, cpu) [
         d2 = cpu / 100;
         d1 = (cpu / 10) - (d2 * 10);
         d0 = cpu - ((d2 * 100) + (d1 * 10));
-        path_buf@[(pos) * 1] = 48 + d2;
-        path_buf@[(pos + 1) * 1] = 48 + d1;
-        path_buf@[(pos + 2) * 1] = 48 + d0;
+        path_buf@1[pos] = 48 + d2;
+        path_buf@1[pos + 1] = 48 + d1;
+        path_buf@1[pos + 2] = 48 + d0;
         pos = 30;
     ] else [
         if (!(cpu < 10)) [
             d1 = cpu / 10;
             d0 = cpu - (d1 * 10);
-            path_buf@[(pos) * 1] = 48 + d1;
-            path_buf@[(pos + 1) * 1] = 48 + d0;
+            path_buf@1[pos] = 48 + d1;
+            path_buf@1[pos + 1] = 48 + d0;
             pos = 29;
         ] else [
-            path_buf@[(pos) * 1] = 48 + cpu;
+            path_buf@1[pos] = 48 + cpu;
             pos = 28;
         ]
     ]
@@ -78,10 +78,10 @@ fn mtlc_parse_siblings!(sib_buf, sib_len, sib_out) [
     r_start = -1;
     cnt = 0;
     total = sib_len + 1;
-    loop (idx = 0 .. total) [
+    loop idx = 0 .. total [
         ch = 10;
         if (idx < sib_len) [
-            ch = sib_buf@[(idx) * 1];
+            ch = sib_buf@1[idx];
         ]
         if ((!(ch < 48)) & (ch < 58)) [
             cur = (cur * 10) + (ch - 48);
@@ -101,7 +101,7 @@ fn mtlc_parse_siblings!(sib_buf, sib_len, sib_out) [
                             ret -1;
                         ]
                         n_el = (cur - r_start) + 1;
-                        loop (k = 0 .. n_el) [
+                        loop k = 0 .. n_el [
                             if (cnt < 4) [
                                 sib_out@[cnt] = r_start + k;
                             ]
@@ -135,11 +135,11 @@ fn mtlc_discover_smt!(mask, pair_cpus_out, phys_cores_out, arena) [
     if (sib_vals == 0) [
         ret MTLC_ERR_FAIL;
     ]
-    loop (w:16 = 0 .. MTLC_CPUSET_WORDS) [
+    loop w:16 = 0 .. MTLC_CPUSET_WORDS [
         used@[w] = 0;
     ]
     pairs = 0;
-    loop (cpu:256 = 0 .. MTLC_MAX_CPUS) [
+    loop cpu:256 = 0 .. MTLC_MAX_CPUS [
         if ((mtlc_cpuset_has!(mask, cpu) != 0) & (mtlc_cpuset_has!(used, cpu) == 0)) [
             mtlc_write_sib_path!(path_buf, cpu);
             fd = sys_open_read!(path_buf);
@@ -222,7 +222,7 @@ fn mtlc_load_worker!(safe_path, meta_out, arena) [
         ret MTLC_ERR_FAIL;
     ]
     h_mask = 0;
-    loop (pi:5 = 0 .. 5) [
+    loop pi:5 = 0 .. 5 [
         p32 = (hdr@[(5 + (pi >> 1))] >> ((pi & 1) * 32)) & 4294967295;
         cap = p32 & 268435455;
         is_h = (p32 >> 28) & 1;
@@ -266,7 +266,7 @@ fn mtlc_load_worker!(safe_path, meta_out, arena) [
 ]
 
 fn mtlc_pin!(cpu_id, mask_buf) [
-    loop (w:16 = 0 .. MTLC_CPUSET_WORDS) [
+    loop w:16 = 0 .. MTLC_CPUSET_WORDS [
         mask_buf@[w] = 0;
     ]
     target_w = cpu_id >> 6;
@@ -285,7 +285,7 @@ fn mtlc_pin!(cpu_id, mask_buf) [
 ]
 
 fn mtlc_wait_ctid_zero!(ctid_ptr) [
-    loop (iter = 0 .. 1000000000) [
+    loop iter = 0 .. 1000000000 [
         cur = ctid_ptr@[0] & 4294967295;
         if (cur == 0) [
             ret MTLC_OK;
@@ -297,7 +297,7 @@ fn mtlc_wait_ctid_zero!(ctid_ptr) [
 
 fn mtlc_wait_init_ack!(slot_ptr) [
     ack_ptr = slot_ptr + (MTLC_SLOT_INIT_ACK << 3);
-    loop (iter = 0 .. 1000000000) [
+    loop iter = 0 .. 1000000000 [
         ack = slot_ptr.MTLC_SLOT_INIT_ACK;
         if (ack != 0) [
             ret ack;
@@ -326,7 +326,7 @@ fn mtlc_destroy!(hdr) [
     mtlc_hal_fence!();
     if (1 < launched) [
         mtlc_hal_wake!(hdr + (MTLC_EPOCH << 3), launched - 1);
-        loop (i = 1 .. launched) [
+        loop i = 1 .. launched [
             slot_ptr = slots + ((i << MTLC_SLOT_SHIFT) << 3);
             mtlc_wait_ctid_zero!(slot_ptr + (MTLC_SLOT_CTID << 3));
         ]
@@ -346,7 +346,7 @@ fn mtlc_worker_loop!(hdr, slot_ptr) [
     ]
     tid = slot_ptr.MTLC_SLOT_TID;
     last_epoch = 0;
-    loop (round_iter = 0 .. 1000000000) [
+    loop round_iter = 0 .. 1000000000 [
         epoch = mtlc_worker_wait!(slot_ptr, last_epoch);
         if (epoch == 0) [
             ret 0;
@@ -377,7 +377,7 @@ fn mtlc_create!(arena, worker_safe_path) [
         ret MTLC_ERR_FAIL;
     ]
     hdr = (raw_hdr + 63) & -64;
-    loop (h:48 = 0 .. MTLC_HDR_WORDS) [
+    loop h:48 = 0 .. MTLC_HDR_WORDS [
         hdr@[h] = 0;
     ]
     saved_mask = hdr + (MTLC_SAVED_MASK << 3);
@@ -397,7 +397,7 @@ fn mtlc_create!(arena, worker_safe_path) [
         ret MTLC_ERR_FAIL;
     ]
     slots = (raw_mem + 63) & -64;
-    loop (s = 0 .. slot_words) [
+    loop s = 0 .. slot_words [
         slots@[s] = 0;
     ]
     if (mtlc_load_worker!(worker_safe_path, meta, arena) < 0) [
@@ -421,7 +421,7 @@ fn mtlc_create!(arena, worker_safe_path) [
     slots.MTLC_SLOT_TID = 0;
     slots.MTLC_SLOT_CPU = pair_cpus@[0];
     stacks_base = slots + (slot_words << 3);
-    loop (i = 1 .. w_cnt) [
+    loop i = 1 .. w_cnt [
         slot_ptr = slots + ((i << MTLC_SLOT_SHIFT) << 3);
         slot_ptr.MTLC_SLOT_POOL = hdr;
         slot_ptr.MTLC_SLOT_TID = i;
@@ -435,7 +435,7 @@ fn mtlc_create!(arena, worker_safe_path) [
         ]
         hdr.MTLC_LAUNCHED = i + 1;
     ]
-    loop (i = 1 .. w_cnt) [
+    loop i = 1 .. w_cnt [
         slot_ptr = slots + ((i << MTLC_SLOT_SHIFT) << 3);
         ack = mtlc_wait_init_ack!(slot_ptr);
         if (!(0 < ack)) [

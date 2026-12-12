@@ -2,7 +2,7 @@
 // REQUIRE_INSN: add
 fn helper(x) [
     sum = 0;
-    loop (i:5 = 0 .. 1) [
+    loop i:5 = 0 .. 1 [
         sum = sum + x;
     ]
     ret sum;

@@ -31,7 +31,7 @@ FAILED=0
 echo -n "[BUG 1] Loop Syntax Error Error-Code Mutation... "
 cat << 'EOF' > "$WORK_DIR/loop_syntax_err.sinc"
 fn main() [
-    loop (i = 0 .. 10) [
+    loop i = 0 .. 10 [
         if (i % 4 == 0) [
             ret 1;
         ]

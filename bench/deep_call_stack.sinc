@@ -16,7 +16,7 @@ fn mid1(a, b, c, d) [
 
 fn bench_deep_call() [
     sum = 0;
-    loop (i:5000003 = 0 .. 5000003) [
+    loop i:5000003 = 0 .. 5000003 [
         x = i & 255;
         r = mid1(x, x + 1, x + 2, x + 3);
         sum = sum + r;

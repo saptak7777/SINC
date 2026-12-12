@@ -1,0 +1,23 @@
+// EXPECT: 52
+// Test: Pure (non-!) read of bounded :N@ handle with computed 2D index br:16 * 16 + c:16 and bitmask & 15
+extern fn mmap!();
+
+fn read_2d(tbl:256@, br:16, c:16) [
+    idx = br * 16 + c;
+    ret tbl@[idx];
+]
+
+fn read_masked(tbl:256@, x) [
+    ret read_2d(tbl, 2, x & 15);
+]
+
+fn main!() [
+    p = mmap!(0, 4096, 3, 34, -1, 0);
+    if p < 1 [
+        ret 1;
+    ]
+    tbl:256@ = p~;
+    tbl@[37] = 52;
+    ret read_masked(tbl, -11);
+]
+

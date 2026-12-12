@@ -8,8 +8,6 @@ fn main!() [
     if (raw_p < 1) [
         ret 1;
     ]
-    raw [
-        buf:4@ = raw_p;
-    ]
+        buf:4@ = raw_p~;
     ret buf.BIG_OFF;
 ]

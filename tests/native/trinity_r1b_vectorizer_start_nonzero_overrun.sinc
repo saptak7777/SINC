@@ -7,13 +7,11 @@ fn main!() [
     if (raw_p < 1) [
         ret 1;
     ]
-    raw [
-        arr:32@ = raw_p;
-    ]
-    loop (k:32 = 16 .. 24) [
+        arr:32@ = raw_p~;
+    loop k:32 = 16 .. 24 [
         arr@[k] = 11;
     ]
-    loop (i:16 = 4 .. 16) [
+    loop i:16 = 4 .. 16 [
         arr@[i] = 99;
     ]
     ret arr@[16];

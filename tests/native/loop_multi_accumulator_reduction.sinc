@@ -2,7 +2,7 @@
 // Test: Scalar loop multi-expression accumulation
 fn compute_reduction(limit) [
     total = 0;
-    loop (i:20 = 0 .. 20) [
+    loop i:20 = 0 .. 20 [
         a = (i & 7) + 1;
         b = (i & 3) + 2;
         c = (i & 1) + 3;

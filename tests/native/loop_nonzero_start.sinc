@@ -1,7 +1,7 @@
 // EXPECT: 33
 fn run_nonzero(start, end) [
     sum = 0;
-    loop (i = start .. end) [
+    loop i = start .. end [
         sum = sum + i;
     ]
     ret sum;

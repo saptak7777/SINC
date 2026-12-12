@@ -11,9 +11,7 @@ fn main!() [
     if (raw_p < 1) [
         ret 1;
     ]
-    raw [
-        a:8@ = raw_p;
-    ]
+        a:8@ = raw_p~;
     a@[0] = 5;
     ret add_pair!(a, a);
 ]

@@ -1,16 +1,22 @@
 // EXPECT: 42
 // REQUIRE_INSN: add
-// Test: Linear variable single consumption lifecycle
+// Test: Scoped handle lifecycle with addition on loaded element
+extern fn mmap!();
+
 fn helper(x) [
     sum = 0;
-    loop (i:5 = 0 .. 1) [
+    loop i:5 = 0 .. 1 [
         sum = sum + x;
     ]
     ret sum;
 ]
 
 fn main!() [
-    packet~ = helper(10);
-    a = packet~;
-    ret a + 32;
+    p = mmap!(0, 4096, 3, 34, -1, 0);
+    if p < 1 [
+        ret 1;
+    ]
+    packet:8@ = p~;
+    packet@[0] = helper(10);
+    ret packet@[0] + 32;
 ]

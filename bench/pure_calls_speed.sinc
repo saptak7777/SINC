@@ -4,7 +4,7 @@ fn pure_hash(x) [
 
 fn bench_pure() [
     sum = 0;
-    loop (idx:100000000 = 0 .. 100000000) [
+    loop idx:100000000 = 0 .. 100000000 [
         h1 = pure_hash(idx & 1023);
         h2 = pure_hash(idx & 1023);
         sum = sum + (h1 ^ h2) + h1;

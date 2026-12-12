@@ -4,8 +4,8 @@ SINC provides direct memory copying and slicing using pointer arithmetic and com
 
 ```sinc
 // Copies count words from src to dest (indices automatically scale by 8 bytes)
-fn copy_words!(dest, src, count) [
-    loop (i = 0 .. count) [
+fn copy_words!(dest:1000@, src:1000@, count:1000) [
+    loop i:1000 = 0 .. count [
         val = src@[i];
         dest@[i] = val;
     ]
@@ -23,9 +23,9 @@ In SINC, arrays and buffers are represented as raw pointers `ptr`. Because SINC 
 
 To prevent buffer overflows in a loop like `copy_words!`:
 
-A runtime bounds check on `src@[i * 8]` and `dest@[i * 8]` for every iteration would add CPU overhead. SINC does not inject runtime checks.
+A runtime bounds check on `src@[i]` and `dest@[i]` for every iteration would add CPU overhead. SINC does not inject runtime checks.
 
-Instead, the loop counter `i` is refined by the loop bounds `0..count`. If `count` has a known upper bound, SINC's simplifier verifies that the index is safe. If the ranges prove that no out-of-bounds access is possible, SINC compiles this loop with zero runtime boundary checks. It translates directly to a tight assembly loop executing `mov` operations at full hardware speed.
+Instead, the loop counter `i` is refined by `loop i:1000 = 0 .. count`. Because `count` and `dest`/`src` carry matching `:1000` / `:1000@` contracts, SINC verifies every index statically and emits raw `mov` / AVX-512 instructions with zero runtime boundary checks.
 
 ---
 
@@ -82,14 +82,14 @@ The `steel_string` module introduces a zero-copy string representation (`steel/d
 *   `SLICE_LEN` (Offset 1): The number of bytes.
 
 ### Native Byte-Level Memory Indexing
-SINC provides native single-byte memory operations using the `* 1` scale factor in bracketed dereference syntax (`ptr@[i * 1]`). The backend emits direct x86-64 `movzx` (zero-extending byte loads) and `mov byte` instructions:
+SINC provides native single-byte memory operations using the `@1[...]` prefix scale syntax (`ptr@1[i]`). The backend emits direct x86-64 `movzx` (zero-extending byte loads) and `mov byte` instructions:
 
 ```sinc
 // Native single-byte load (movzx rax, byte ptr [rdi + rsi*1])
-char_byte = ptr@[i * 1];
+char_byte = ptr@1[i];
 
 // Native single-byte store (mov byte ptr [rdi + rsi*1], al)
-ptr@[i * 1] = char_byte;
+ptr@1[i] = char_byte;
 ```
 
 This delivers single-cycle byte manipulation with zero shift-and-mask overhead, as used throughout STEEL's string slice, lexer, and stream engines.

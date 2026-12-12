@@ -2,7 +2,7 @@
 // Test E2: Pointer dereference (@) inside pure fn is rejected
 fn pure_sum(arr, n) [
     acc = 0;
-    loop (j:100 = 0 .. n) [
+    loop j:100 = 0 .. n [
         acc = acc + arr@[j];
     ]
     ret acc;

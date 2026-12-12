@@ -1,15 +1,15 @@
 // EXPECT: 42
-// Test: recursive Pratt (@[idx*1], .FIELD, unary -/!, call-arg borrow), bounded reassign, & ctx@[7] extern+store SSOT
+// Test: recursive Pratt (@1[idx], .FIELD, unary -/!, call-arg borrow), bounded reassign, & ctx@[7] extern+store SSOT
 extern fn mmap!();
 const F_SECOND = 1;
 
 fn helper!(buf:32@, i:32) [
     v = fwd_bump!(buf.F_SECOND);
     buf@[0] = v + (-(!0));
-    buf@[i * 1] = 29;
+    buf@1[i] = 29;
     b:8 = 3;
     b = 4;
-    ret buf@[0] + buf@[i * 1] - b + 1;
+    ret buf@[0] + buf@1[i] - b + 1;
 ]
 
 fn fwd_bump!(x) [
@@ -18,9 +18,7 @@ fn fwd_bump!(x) [
 
 fn main!() [
     buf = mmap!(0, 4096, 3, 34, -1, 0);
-    raw [
-        h:32@ = buf;
-    ]
+        h:32@ = buf~;
     h@[1] = 1;
     res = helper!(h, 16);
     if (res != 42) [

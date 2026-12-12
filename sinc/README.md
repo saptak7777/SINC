@@ -43,7 +43,7 @@ SINC completely eradicates ASTs and CFGs:
 
 ### 2. The Optimization Engine (`pure/`)
 All middle-end passes are mathematically pure and operate directly on flat tape buffers:
-* **`inline.sinc`**: Expands leaf calls directly into caller tapes across program call sites.
+* **`inline.sinc`**: Expands pure/read-only leaf calls directly into caller tapes across program call sites.
 * **`unroll.sinc`**: Unrolls constant loops ($\le 8$ trips, $\le 16$ insts) into linear code.
 * **`simplify.sinc`**: Folds arithmetic constants, evaluates algebraic identities, and propagates range bounds.
 * **`loops.sinc` & `vectorizer.sinc`**: Single-Pass LICM hoisting loop-invariant arithmetic to pre-headers and triggering 8-lane 512-bit EVEX vector emission for eligible loops.
@@ -69,7 +69,7 @@ This payload can be packaged immediately via:
 | Metric | Measurement (Intel Core i5-11400F) |
 | :--- | :--- |
 | **Self-Hosting Bootstrap Time** | **~4–5.5 ms wall-clock / ~3.4 ms CPU user time** (full compiler self-compilation) |
-| **Compiler Binary Size** | **~71 KB (Standalone ELF)** |
+| **Compiler Binary Size** | **`72,953 B` (`~71 KB` Standalone ELF) / `72,121 B` `.safe` (`3,538` LOC)** |
 | **Compile Throughput** | **~1,000,000 LOC/s** (CPU user time throughput) / **~780k LOC/s** (wall-clock) |
 | **External Dependencies** | **0 (Zero libc, zero Python, zero GNU as/ld)** |
 | **Fixed-Point Self-Hosting** | **100% Deterministic (`stage2 == stage3` bitwise identical)** |

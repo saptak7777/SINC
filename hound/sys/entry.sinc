@@ -38,7 +38,7 @@ fn hound_session!(arena, target_path) [
     sys_write!(1, hud_buf, flushed_len);
 
     // 3. Interactive Telemetry Loop
-    loop (frame:1000 = 0 .. 1000) [
+    loop frame:1000 = 0 .. 1000 [
         // Read 1 key from stdin (instant single key in raw mode)
         k_res = sys_read!(0, key_buf, 1);
         if (k_res > 0) [

@@ -5,40 +5,48 @@
 
 **SINC** is an experimental, self-hosted systems language and compiler that compiles directly to x86-64 machine code with zero external dependencies (no libc, no LLVM, no external assembler or linker).
 
-Built to explore **Speed, Safety, and Simplicity (SSS)**—checking side effects, pointer ownership, and buffer bounds at compile time while keeping the entire compiler small enough (`3,705` lines of SINC, **`~75 KB`** `sinc.elf` binary, `~4 ms` self-build) for one person to understand end to end.
+Built to explore **Speed, Safety, and Simplicity (SSS)**—checking side effects, disjoint handles, and buffer bounds at compile time while keeping the entire compiler small enough (`3,538` lines of SINC, **`72,953 B`** / **`~71 KB`** `sinc.elf` binary, `~4 ms` self-build) for one person to understand end to end.
 
-*(Release `v0.0.2`: Trinity safety + recursive Pratt parser + `.safe v2` capability certificates + MTLC 1:1 SMT multicore runtime — see [Chapter 17](manual/ch17_mtlc_multicore.md).)*
+*(Release `v0.0.3`: Trinity safety + Pratt parser with `[lo..hi)` interval arithmetic + Unified `~` override + `@1[i]` prefix scaling + unified `.safe v2` capability certificates + MTLC 1:1 SMT multicore runtime — see [Chapter 17](manual/ch17_mtlc_multicore.md).)*
 
 ---
 
 ## A Sample of SINC
 
 ```sinc
+extern fn mmap!();
+
 const BASE_OFFSET = 16;
 
-// Pure function: math only, zero side effects
-fn compute_offset(idx) [
-    ret idx * 8 + BASE_OFFSET;
+// Pure function: math only, zero side effects; can safely read bounded :64@ handles
+fn read_scaled(buf:64@, idx:64) [
+    ret buf@[idx] * 8 + BASE_OFFSET;
 ]
 
-// Impure function: writes to a bounded 64-word buffer
-fn fill_buffer!(buf:64, count:64) [
-    loop (i:64 = 0 .. count) [
-        buf@[i] = compute_offset(i);
+// Impure function: writes to a bounded 64-word disjoint handle
+fn fill_buffer!(buf:64@, count:64) [
+    loop i:64 = 0 .. count [
+        buf@[i] = i * 8 + BASE_OFFSET;
     ]
     ret 0;
 ]
 
-fn main!(work_buf:64) [
-    fill_buffer!(work_buf~, 64); // '~' borrows work_buf without consuming it
-    ret work_buf@[0];
+fn main!() [
+    raw = mmap!(0, 4096, 3, 34, -1, 0);
+    if raw < 1 [
+        ret 1;
+    ]
+    // Forge a bounded :64@ handle from raw mmap memory using '~' (sets has_raw = 1)
+    work_buf:64@ = raw~;
+    fill_buffer!(work_buf, 32);
+    ret read_scaled(work_buf, 0); // Exits with 144 (16 * 8 + 16)
 ]
 ```
 
-* **`!` (Effects):** Marks functions that touch memory or OS syscalls; pure `fn` functions cannot call `!` functions or write to memory.
-* **`~` (Borrowing):** Buffers and pointers move by default; trailing `~` borrows them without consuming ownership.
-* **`:N` (Bounds):** Proves array and loop limits at compile time (Error 15 on out-of-bounds) so the CPU runs raw loads and stores with zero runtime checks.
-* **`@` and constant lenses (Memory):** `ptr@` and `ptr@[i]` provide direct word or byte-scaled addressing; `ptr.LENS` names a fixed 8-byte slot without struct or type-system bloat.
+* **`!` (Effects):** Marks functions that write to memory, invoke OS/extern syscalls, or use `~`; pure `fn` functions cannot mutate memory or call `!` functions (though they may read bounded `:N@` handles and call read-only helpers).
+* **`:N@` & `~` (Disjoint Handles & Escape Override):** `:N@` handles are passed without `~` and statically guaranteed disjoint (`b = a`, `b:N@ = a`, `f!(a, a)` fail compile-time with Exit `8`). Trailing `~` (allowed only in `!` functions, stamping `has_raw = 1` in `.safe v2`) explicitly unlocks forging `:N@` handles from raw pointers, unchecked indexing (`arr@[idx~]`), and aliasing.
+* **`:N` (Bounds):** Proves scalar ranges and loop limits (`loop i:N = lo .. hi`) via half-open `[lo..hi)` intervals at compile time (Exit `15` on out-of-bounds) so the CPU runs raw loads and stores with zero runtime checks.
+* **`@`, `@1/@2/@4`, and constant lenses (Memory):** `ptr@`, `ptr@[i]`, `ptr@1[i]`, and `ptr.LENS` provide direct 8-byte word, scaled byte/short/int, and constant-offset addressing without struct or type-system bloat.
 
 ---
 
@@ -110,7 +118,7 @@ bash tests/staff/test_staff.sh
 | Metric | Measurement (Intel Core i5-11400F) |
 | :--- | :--- |
 | **Self-Hosting Bootstrap Time** | **~4–5.5 ms** wall-clock / **~3.4 ms** CPU user time (full compiler self-compilation) |
-| **Compiler Binary Size** | **~75 KB** (`76,852 B` standalone `bin/sinc.elf`, **3,705 LOC** in `sinc/`) |
+| **Compiler Binary Size** | **~71 KB** (`72,953 B` standalone `bin/sinc.elf`, `72,121 B` `bin/sinc.safe`, **3,538 LOC** in `sinc/`) |
 | **Compile Throughput** | **~1,000,000 LOC/s** (CPU user time) / **~780,000 LOC/s** (wall-clock) |
 | **Runtime & Build Dependencies** | **0** (Linux x86-64 kernel only — zero libc, zero LLVM, zero external assembler/linker) |
 | **Bootstrap Verification** | **100% Deterministic (`stage2 == stage3` bitwise identical)** |

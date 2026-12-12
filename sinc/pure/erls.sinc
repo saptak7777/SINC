@@ -4,15 +4,20 @@
 // Architecture: Linear Window Diamond Flattening to CMOV
 // ==========================================
 
+const MASK_ERLS_UNSAFE_OP = 3336; // CALL(3) | RET(8) | BR(10) | COND_BR(11)
+
 fn erls_block_is_safe!(tape_ptr, from_idx, to_idx, cond_reg) [
     count = 0;
     sel_cnt = 0;
-    loop (i:10000000 = from_idx .. to_idx) [
+    loop i:10000000 = from_idx .. to_idx [
         off = i * 4;
         w0 = tape_ptr@[off];
         op = w0 & 255;
         effect = (w0 >> 48) & 255;
-        if ((((op == 2) | ((op == 4) & (((w0 >> 8) & 255) == 3))) & (((w0 >> 56) & 1) == 0)) | (((3336 >> op) & 1) != 0) | (effect > EFFECT_READ) | ((op == 9) & (((w0 >> 16) & 65535) == cond_reg))) [
+        is_unproven = ((op == 2) | ((op == 4) & (((w0 >> 8) & 255) == 3))) & (((w0 >> 56) & 1) == 0);
+        is_bad_op   = (((MASK_ERLS_UNSAFE_OP >> op) & 1) != 0) | (effect > EFFECT_READ);
+        clobbers_c  = (op == 9) & (((w0 >> 16) & 65535) == cond_reg);
+        if (is_unproven | is_bad_op | clobbers_c) [
             ret -1;
         ]
         if (op != 0) [
@@ -30,7 +35,7 @@ fn ir_erls!(func_desc, global_scratch_tape) [
     tape_len = func_desc@[1];
 
     skip_until = 0;
-    loop (idx:10000000 = 0 .. tape_len) [
+    loop idx:10000000 = 0 .. tape_len [
         if (!(idx < skip_until)) [
             o = idx * 4;
             w0 = tape_ptr@[o];
@@ -47,7 +52,7 @@ fn ir_erls!(func_desc, global_scratch_tape) [
                             _ = tape_set_4!(tape_ptr, idx, 0, 0, 0, 0);
                             _ = tape_set_4!(tape_ptr, then_jump_idx, 0, 0, 0, 0);
                             last_sel = 0;
-                            loop (s_i:10000000 = then_start .. then_jump_idx) [
+                            loop s_i:10000000 = then_start .. then_jump_idx [
                                 s_off = s_i * 4;
                                 sw0 = tape_ptr@[s_off];
                                 if ((sw0 & 255) == 9) [
@@ -61,7 +66,7 @@ fn ir_erls!(func_desc, global_scratch_tape) [
                                 lw0 = tape_ptr@[((idx - 1) * 4)];
                                 if (((lw0 & 255) == 5) & (((lw0 >> 16) & 65535) == cond_reg)) [
                                     _ = tape_copy_4!(global_scratch_tape, 0, tape_ptr, idx - 1);
-                                    loop (sh:10000000 = then_start .. last_sel) [
+                                    loop sh:10000000 = then_start .. last_sel [
                                         _ = tape_copy_4!(tape_ptr, sh - 2, tape_ptr, sh);
                                     ]
                                     _ = tape_set_4!(tape_ptr, last_sel - 2, 0, 0, 0, 0);

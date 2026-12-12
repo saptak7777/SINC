@@ -7,11 +7,9 @@ fn main!() [
     if (raw_p < 1) [
         ret 1;
     ]
-    raw [
-        arr:4@ = raw_p;
-    ]
+        arr:4@ = raw_p~;
     sum = 0;
-    loop (i:4 = 1000000 .. 1000004) [
+    loop i:4 = 1000000 .. 1000004 [
         sum = sum + arr@[i];
     ]
     ret sum;

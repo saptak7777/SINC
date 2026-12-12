@@ -135,7 +135,7 @@ def build_golden_baseline(sinc_bin, packager_bin, packager_o):
     bug_meta = {}
 
     # Bug 1: Loop Syntax Error tape corruption
-    b1_src = "fn main() [\n    loop (i = 0 .. 10) [\n        if (i % 4 == 0) [\n            ret 1;\n        ]\n    ]\n    ret 0;\n]"
+    b1_src = "fn main() [\n    loop i = 0 .. 10 [\n        if (i % 4 == 0) [\n            ret 1;\n        ]\n    ]\n    ret 0;\n]"
     b1_path = os.path.join(bug_dir, "bug1_loop_syntax_err.sinc")
     with open(b1_path, "w") as f: f.write(b1_src + "\n")
     res1 = subprocess.run([sinc_bin, b1_path, "/tmp/bug1.safe"], capture_output=True)
@@ -201,7 +201,7 @@ def build_golden_baseline(sinc_bin, packager_bin, packager_o):
     ffi_meta = {}
 
     # Case 1: Fib
-    c1_sinc = "fn fib_fast() [\n    a = 0;\n    b = 1;\n    loop (i:100 = 0 .. 40) [\n        tmp = a + b;\n        a = b;\n        b = tmp;\n    ]\n    ret a;\n]"
+    c1_sinc = "fn fib_fast() [\n    a = 0;\n    b = 1;\n    loop i:100 = 0 .. 40 [\n        tmp = a + b;\n        a = b;\n        b = tmp;\n    ]\n    ret a;\n]"
     c1_harness = "#include <stdio.h>\n#include <stdint.h>\n#include <assert.h>\nextern int64_t sinc_fib(void);\nint main(void) {\n    int64_t val = sinc_fib();\n    assert(val == 102334155LL);\n    return 0;\n}"
     c1_sinc_path = os.path.join(ffi_dir, "kernel_fib.sinc")
     c1_safe_path = os.path.join(ffi_dir, "kernel_fib.safe")
@@ -267,7 +267,7 @@ int main(void) {
     }
 
     # Case 3: In-Place Large Array Mutation
-    c3_sinc = "fn transform_array!(buf, len, multiplier) [\n    loop (i:10000000 = 0 .. len) [\n        buf@[i] = buf@[i] * multiplier;\n    ]\n    ret len;\n]"
+    c3_sinc = "fn transform_array!(buf, len, multiplier) [\n    loop i:10000000 = 0 .. len [\n        buf@[i] = buf@[i] * multiplier;\n    ]\n    ret len;\n]"
     c3_harness = """#include <stdio.h>
 #include <stdlib.h>
 #include <stdint.h>

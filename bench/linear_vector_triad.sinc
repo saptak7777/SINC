@@ -1,28 +1,23 @@
 extern fn mmap!();
 
-fn linear_triad_kernel!(a:8192@, b:8192@, c:8192@) [
-    loop (i:8192 = 0 .. 8192) [
-        a@[i * 8] = 0;
-        b@[i * 8] = i & 255;
-        c@[i * 8] = (i * 2) & 255;
+fn bench_linear_triad!() [
+    arena = mmap!(0, 196608, 3, 34, -1, 0);
+    a:8192@ = arena~;
+    b:8192@ = (arena + 65536)~;
+    c:8192@ = (arena + 131072)~;
+
+    loop i:8192 = 0 .. 8192 [
+        a@[i] = 0;
+        b@[i] = i & 255;
+        c@[i] = (i * 2) & 255;
     ]
 
-    loop (step:5000 = 0 .. 5000) [
-        loop (i:8192 = 0 .. 8192) [
-            a@[i * 8] = (a@[i * 8] + b@[i * 8] + c@[i * 8] * 3) & 255;
+    loop step:5000 = 0 .. 5000 [
+        loop i:8192 = 0 .. 8192 [
+            a@[i] = (a@[i] + b@[i] + c@[i] * 3) & 255;
         ]
     ]
 
-    checksum = a@[0] + a@[8191 * 8];
+    checksum = a@[0] + a@[8191];
     ret checksum & 255;
-]
-
-fn bench_linear_triad!() [
-    arena = mmap!(0, 196608, 3, 34, -1, 0);
-    raw [
-        a:8192@ = arena;
-        b:8192@ = arena + 65536;
-        c:8192@ = arena + 131072;
-    ]
-    ret linear_triad_kernel!(a, b, c);
 ]

@@ -2,7 +2,7 @@
 // Test: LICM invariant hoisting preserves loop-varying constant expressions without orphaning
 fn test_licm_varying(base) [
     sum = 0;
-    loop (i:100 = 0 .. 10) [
+    loop i:100 = 0 .. 10 [
         inv = base + 10;
         varying = i + 3;
         sum = sum + inv + varying;

@@ -1,7 +1,7 @@
 // EXPECT: 65
 fn helper(x) [
     sum = 0;
-    loop (i:5 = 0 .. 1) [
+    loop i:5 = 0 .. 1 [
         sum = sum + x;
     ]
     ret sum;
@@ -10,7 +10,7 @@ fn helper(x) [
 fn compute_loop(n, initial_step) [
     acc = 0;
     step = initial_step;
-    loop (i:100 = 0 .. n) [
+    loop i:100 = 0 .. n [
         acc = acc + step;
         step = step + 1;
     ]

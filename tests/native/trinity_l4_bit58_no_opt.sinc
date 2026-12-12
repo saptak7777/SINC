@@ -7,14 +7,12 @@ fn main!() [
     if (raw_p < 1) [
         ret 1;
     ]
-    raw [
-        a:8@ = raw_p;
-    ]
+        a:8@ = raw_p~;
     a@[0] = 10;
     v = a@[0];
     n = 16;
     sum = 0;
-    loop (i:100 = 0 .. n) [
+    loop i:100 = 0 .. n [
         sum = sum + a@[0];
     ]
     ret v + sum;

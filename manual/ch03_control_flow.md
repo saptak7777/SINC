@@ -46,7 +46,7 @@ When the upper limit is a constant integer:
 ```sinc
 fn sum_ten!() [
     sum = 0;
-    loop (i = 0 .. 10) [
+    loop i = 0 .. 10 [
         sum = sum + i;
     ]
     ret sum;
@@ -59,11 +59,11 @@ When the upper limit is a variable (`n`), provide a maximum bound `:LIMIT` so th
 ```sinc
 fn sum_n!(n) [
     sum = 0;
-    loop (i:1000 = 0 .. n) [
+    loop i:1000 = 0 .. n [
         sum = sum + i;
     ]
     ret sum;
 ]
 ```
 
-In both forms, SINC compiles loops directly into x86-64 `cmp` and `jl` instructions without runtime overhead. The compile-time range information is preserved so subscript memory operations inside the loop body can be proven safe without runtime bounds checking.
+In both forms, both `start` and `end` bounds are evaluated and frozen once upon loop entry (so mutating `n` inside the body cannot corrupt the loop bound), and loops compile directly to `cmp` + `jl` without runtime checks. Compile-time `[lo..hi)` interval information stays active inside the loop body for zero-check array indexing.

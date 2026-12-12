@@ -7,9 +7,7 @@ fn main!() [
     if (raw_p < 1) [
         ret 1;
     ]
-    raw [
-        buf:10@ = raw_p;
-    ]
+        buf:10@ = raw_p~;
     i:10 = 5;
     j = i;
     buf@[5] = 42;

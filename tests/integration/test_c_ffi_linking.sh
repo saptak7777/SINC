@@ -24,7 +24,7 @@ cat << 'EOF' > "$TMP_DIR/kernel_fib.sinc"
 fn fib_fast() [
     a = 0;
     b = 1;
-    loop (i:100 = 0 .. 40) [
+    loop i:100 = 0 .. 40 [
         tmp = a + b;
         a = b;
         b = tmp;
@@ -109,7 +109,7 @@ echo -n "[Test 3/5] In-Place Large Array Mutation (1,000,000 C elements)... "
 
 cat << 'EOF' > "$TMP_DIR/kernel_array.sinc"
 fn transform_array!(buf, len, multiplier) [
-    loop (i:10000000 = 0 .. len) [
+    loop i:10000000 = 0 .. len [
         buf@[i] = buf@[i] * multiplier;
     ]
     ret len;

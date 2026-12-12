@@ -7,9 +7,7 @@ fn main!() [
     if (raw_p < 1) [
         ret 1;
     ]
-    raw [
-        arr:4@ = raw_p;
-    ]
+        arr:4@ = raw_p~;
     idx:4 = 1000000;
     ret arr@[idx];
 ]

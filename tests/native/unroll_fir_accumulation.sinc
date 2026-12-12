@@ -2,7 +2,7 @@
 // Test: Unrolled inner loop with induction variable expression accumulation
 fn run_fir(step) [
     acc = 0;
-    loop (tap:8 = 0 .. 8) [
+    loop tap:8 = 0 .. 8 [
         term = tap * step + 3;
         acc = acc + term;
     ]

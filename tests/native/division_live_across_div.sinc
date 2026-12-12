@@ -2,7 +2,7 @@
 // Test: Variable live across runtime hardware division must not be clobbered
 fn helper_dynamic(val) [
     sum = 0;
-    loop (i:5 = 0 .. 1) [
+    loop i:5 = 0 .. 1 [
         sum = sum + val;
     ]
     ret sum;

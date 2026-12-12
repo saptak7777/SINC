@@ -108,7 +108,7 @@ try:
     print("-" * 105)
 
     # Bug 1: Loop syntax error tape mutation
-    bug1_src = "fn main() [\n    loop (i = 0 .. 10) [\n        if (i % 4 == 0) [\n            ret 1;\n        ]\n    ]\n    ret 0;\n]"
+    bug1_src = "fn main() [\n    loop i = 0 .. 10 [\n        if (i % 4 == 0) [\n            ret 1;\n        ]\n    ]\n    ret 0;\n]"
     b1_path = os.path.join(work_dir, "bug1.sinc")
     with open(b1_path, "w") as f: f.write(bug1_src + "\n")
     res1 = subprocess.run([SINC_BIN, b1_path, os.path.join(work_dir, "b1.safe")], capture_output=True)
@@ -151,7 +151,7 @@ try:
     print(f"  [Bug 4] BMI Variable SAR Assertion Integrity   : {'PASS' if b4_ok else 'FAIL'} (exit {res4} == 10)")
 
     # Bug 5: Allocator Back-Edge max_reg Bound Guard
-    b5_src = "fn test_alloc(base) [\n    v1 = base + 1;\n    v2 = base + 2;\n    v3 = base + 3;\n    v4 = base + 4;\n    v5 = base + 5;\n    v6 = base + 6;\n    v7 = base + 7;\n    v8 = base + 8;\n    v9 = base + 9;\n    v10 = base + 42;\n    sum = 0;\n    loop (i:100 = 0 .. 20) [\n        t1 = i + 1;\n        t2 = t1 + 2;\n        t3 = t2 + 3;\n        t4 = t3 + 4;\n        t5 = t4 + 5;\n        t6 = t5 + 6;\n        t7 = t6 + 7;\n        t8 = t7 + 8;\n        sum = sum + (t8 - t7);\n    ]\n    if (v10 == base + 42) [ ret 42; ]\n    ret 0;\n]\nfn main() [ ret test_alloc(0); ]"
+    b5_src = "fn test_alloc(base) [\n    v1 = base + 1;\n    v2 = base + 2;\n    v3 = base + 3;\n    v4 = base + 4;\n    v5 = base + 5;\n    v6 = base + 6;\n    v7 = base + 7;\n    v8 = base + 8;\n    v9 = base + 9;\n    v10 = base + 42;\n    sum = 0;\n    loop i:100 = 0 .. 20 [\n        t1 = i + 1;\n        t2 = t1 + 2;\n        t3 = t2 + 3;\n        t4 = t3 + 4;\n        t5 = t4 + 5;\n        t6 = t5 + 6;\n        t7 = t6 + 7;\n        t8 = t7 + 8;\n        sum = sum + (t8 - t7);\n    ]\n    if (v10 == base + 42) [ ret 42; ]\n    ret 0;\n]\nfn main() [ ret test_alloc(0); ]"
     b5_path = os.path.join(work_dir, "bug5.sinc")
     b5_safe = os.path.join(work_dir, "bug5.safe")
     b5_elf = os.path.join(work_dir, "bug5.elf")
@@ -193,7 +193,7 @@ try:
     print(f"  [Bug 7] Multiply-by-2 Immediate Rewriting Guard: {'PASS' if b7_ok else 'FAIL'} (exit {res7} == 42)")
 
     # Bug 8: Non-Vectorized Virtual Register 0 EVEX Ramp Isolation Guard
-    b8_src = "fn scalar_k(v0, b) [\n    res = v0 + b;\n    loop (i:10 = 0 .. 5) [ res = res + v0; ]\n    ret res;\n]\nfn main() [ ret scalar_k(2, 30); ]"
+    b8_src = "fn scalar_k(v0, b) [\n    res = v0 + b;\n    loop i:10 = 0 .. 5 [ res = res + v0; ]\n    ret res;\n]\nfn main() [ ret scalar_k(2, 30); ]"
     b8_path = os.path.join(work_dir, "bug8.sinc")
     b8_safe = os.path.join(work_dir, "bug8.safe")
     b8_elf = os.path.join(work_dir, "bug8.elf")
@@ -213,7 +213,7 @@ try:
     print("-" * 105)
 
     # FFI 1: Zero-Arg Scalar ABI
-    f1_src = "fn fib_fast() [\n    a = 0;\n    b = 1;\n    loop (i:100 = 0 .. 40) [\n        tmp = a + b;\n        a = b;\n        b = tmp;\n    ]\n    ret a;\n]"
+    f1_src = "fn fib_fast() [\n    a = 0;\n    b = 1;\n    loop i:100 = 0 .. 40 [\n        tmp = a + b;\n        a = b;\n        b = tmp;\n    ]\n    ret a;\n]"
     f1_c = "#include <stdio.h>\n#include <stdint.h>\n#include <assert.h>\nextern int64_t sinc_fib(void);\nint main(void) {\n    int64_t val = sinc_fib();\n    assert(val == 102334155LL);\n    return 0;\n}"
     f1_sinc_path = os.path.join(work_dir, "f1.sinc")
     f1_safe = os.path.join(work_dir, "f1.safe")
@@ -271,7 +271,7 @@ int main(void) {
     print(f"  [FFI 2] Multi-Arg SPINE ABI (poly3(10,20,30) = 742)   : {'PASS' if f2_ok else 'FAIL'}")
 
     # FFI 3: In-Place Array Mutation
-    f3_src = "fn transform_array!(buf, len, multiplier) [\n    loop (i:10000000 = 0 .. len) [\n        buf@[i] = buf@[i] * multiplier;\n    ]\n    ret len;\n]"
+    f3_src = "fn transform_array!(buf, len, multiplier) [\n    loop i:10000000 = 0 .. len [\n        buf@[i] = buf@[i] * multiplier;\n    ]\n    ret len;\n]"
     f3_c = """#include <stdio.h>
 #include <stdlib.h>
 #include <stdint.h>

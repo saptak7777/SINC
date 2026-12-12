@@ -1,49 +1,43 @@
-# Chapter 13: The `steel_net` Engine
+# Chapter 13: The `steel_net` Engine *(Roadmap Pattern)*
+
+> **Status on `v0.0.3`:** `steel_net` is a **planned standard-library module on the roadmap** (`steel/` on `v0.0.3` includes `arena`, `slice`, `hash`, `sym_table`, `vec`, `bitset`, `os_linux`, `sys`, `stream`, `elf_packager`, `obj_packager`, and `mtlc`, with no `steel_net.sinc` module yet). The patterns below compile today using built-in **Constant Lenses** and **`:N@` handles**.
 
 Network packet headers can be read directly in SINC without copying buffers:
 
 ```sinc
-// offsets for network packet headers
-const IP_DST = 4;
+// Word offsets for packet header fields
+const IP_DST   = 4;
 const TCP_PORT = 8;
 
-fn route_packet!(packet) [
-    // Verify packet destination using constant lenses
-    dst_ip = packet.IP_DST;
+fn route_packet(packet:64@) [
+    // Verify packet destination using constant lenses (pure read on :64@ handle)
+    dst_ip    = packet.IP_DST;
     dest_port = packet.TCP_PORT;
-    
-    // forward or discard...
-    ret packet;
+    ret dst_ip + dest_port;
 ]
 ```
 
-Network protocols often incur copy overhead when decoding into data structures. In SINC, packets are passed directly as linear pointers `packet~`, querying headers at fixed offsets with zero memory copying.
-
-The standard library `steel_net` engine implements packet layouts and protocol fields using **Constant Lenses**.
+Network protocols often incur copy overhead when decoding into data structures. In SINC, packets are passed as disjoint handles (`packet:64@`), querying headers at fixed offsets with zero memory copying.
 
 ---
 
-## Zero-Copy Packet Parsing
+## Zero-Copy Packet Parsing Pattern
 
-When a packet is read from a hardware network interface card (NIC), `steel_sys` delivers a linear buffer pointer `packet~`. 
-
-Instead of copying it into a struct, we use constant offsets:
+When a packet slab is exposed via raw memory (`arena~` or `steel_sys` syscall buffers), you wrap it in a bounded `:N@` handle and query fields via constant lenses:
 
 ```sinc
 const TCP_DPORT = 9;
 
-fn get_dport(packet) [
-    // Read 64-bit value at offset (TCP_DPORT * 8)
+fn get_dport(packet:16@) [
+    // Read 64-bit value at word offset 9 (bytes 72..79, proven < 16 words)
     ret packet.TCP_DPORT;
 ]
 ```
 
-Because `TCP_DPORT` is a constant, `packet.TCP_DPORT` is compiled directly into a single hardware load instruction:
+Because `TCP_DPORT` is a compile-time constant (`9 < 16`), `packet.TCP_DPORT` is compiled directly into a single hardware load instruction with zero runtime checks:
 
 ```assembly
-mov rax, [rax + 72]
+mov rax, [rcx + 72]
 ```
 
-Note that SINC constant lenses step in 8-byte words ($9 \times 8 = 72$ bytes), not individual byte offsets or 16-bit network fields, allowing direct single-cycle QWORD memory access.
-
-This compiles straight to native machine instructions. You get the ergonomics of object-like property syntax (`packet.TCP_DPORT`) with the performance of direct hardware offset assembly.
+Note that constant lenses step in **8-byte words** ($9 \times 8 = 72$ bytes); sub-word/byte fields in raw network frames use scaled byte indexing (`packet@1[offset]`).

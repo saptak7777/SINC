@@ -5,10 +5,10 @@ fn run_flag_free(x, y) [
     y = y - 1;
     term = (x + y) + 4;
     acc = 0;
-    loop (i:5 = 0 .. 5) [
+    loop i:5 = 0 .. 5 [
         acc = acc + 1;
     ]
-    loop (j:5 = 0 .. 5) [
+    loop j:5 = 0 .. 5 [
         x = x + 1;
     ]
     ret term + acc + x + y;

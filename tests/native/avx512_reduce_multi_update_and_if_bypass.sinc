@@ -8,7 +8,7 @@ fn if_bypass(flag) [
     if (flag == 1) [
         acc = 200;
     ] else [
-        loop (i:16 = 0 .. 16) [
+        loop i:16 = 0 .. 16 [
             acc = acc + i + 1;
         ]
     ]
@@ -16,12 +16,12 @@ fn if_bypass(flag) [
 ]
 
 fn run_dual_arr!(arr:16@, brr:16@) [
-    loop (k:16 = 0 .. 16) [
+    loop k:16 = 0 .. 16 [
         arr@[k] = k + 1;
         brr@[k] = k * 2;
     ]
     acc2 = 3;
-    loop (m:16 = 0 .. 16) [
+    loop m:16 = 0 .. 16 [
         acc2 = acc2 + arr@[m];
         acc2 = acc2 + brr@[m];
     ]
@@ -38,9 +38,7 @@ fn main!() [
     if (if_bypass(0) != 236) [
         ret 2;
     ]
-    raw [
-        arr:16@ = mmap!(0, 4096, 3, 34, -1, 0);
-        brr:16@ = mmap!(0, 4096, 3, 34, -1, 0);
-    ]
+        arr:16@ = mmap!(0, 4096, 3, 34, -1, 0)~;
+        brr:16@ = mmap!(0, 4096, 3, 34, -1, 0)~;
     ret run_dual_arr!(arr, brr);
 ]

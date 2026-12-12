@@ -81,7 +81,7 @@ Under SINC's Single Source of Truth principle (Rule 3) and Fail-Fast philosophy 
 
 ## 4. CLI Usage & Build Workflow
 
-For v0.0.1 / v1, we keep things simple and manual. STAFF accepts the manifest path and the target output path:
+In `v0.0.3`, builds remain direct and manual. STAFF accepts the manifest path and the target output path:
 
 ```text
 Usage: ./bin/staff <manifest.staff> [output.safe]

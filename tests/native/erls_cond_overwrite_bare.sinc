@@ -11,7 +11,7 @@ fn f(c) [
 
 fn main() [
     c = 0;
-    loop (i:2 = 0 .. 1) [
+    loop i:2 = 0 .. 1 [
         c = 1;
     ]
     ret f(c);

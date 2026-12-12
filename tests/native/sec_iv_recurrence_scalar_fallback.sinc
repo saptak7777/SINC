@@ -8,7 +8,7 @@ fn main!() [
     // Post-increment store: k = k + 3 before buf@[i] = k
     acc = 0;
     k = 10;
-    loop (i:16 = 0 .. 16) [
+    loop i:16 = 0 .. 16 [
         acc = acc + 1;
         k = k + 3;
         buf@[i] = k;
@@ -19,7 +19,7 @@ fn main!() [
 
     // Same k reused with different step + invariant read in next loop
     acc2 = 0;
-    loop (j:16 = 0 .. 16) [
+    loop j:16 = 0 .. 16 [
         buf@[j] = buf@[j] + k;
         acc2 = acc2 + 2;
         k = k + 5;
@@ -31,7 +31,7 @@ fn main!() [
     // Multiple updates + subtraction recurrence
     m = 100;
     acc3 = 0;
-    loop (n:16 = 0 .. 16) [
+    loop n:16 = 0 .. 16 [
         buf@[n] = m;
         acc3 = acc3 + 1;
         m = m - 2;

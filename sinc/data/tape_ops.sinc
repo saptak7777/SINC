@@ -24,7 +24,7 @@ fn tape_copy_4!(out_tape, dst_idx, src_tape, src_idx) [
 
 fn tape_clone!(arena, src_tape, len) [
     dst = arena_alloc_words!(arena, len * 4);
-    loop (ci:10000000 = 0 .. len) [
+    loop ci:10000000 = 0 .. len [
         _ = tape_copy_4!(dst, ci, src_tape, ci);
     ]
     ret dst;
@@ -47,7 +47,7 @@ fn tape_remap_target!(tgt, curr_len, pi, first_hoisted_map, loop_body_start, ind
 ]
 
 fn tape_remap_branches!(out_tape, tape_len, index_map, orig_len, first_hoisted_map, loop_body_start) [
-    loop (pi:10000000 = 0 .. tape_len) [
+    loop pi:10000000 = 0 .. tape_len [
         p_off = pi * 4;
         p_off2 = p_off + 2;
         pw0 = out_tape@[p_off];

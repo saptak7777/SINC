@@ -4,12 +4,12 @@
 extern fn mmap!();
 
 fn test_mixed_strides!(a:16@, b:16@) [
-    loop (k:16 = 0 .. 16) [
+    loop k:16 = 0 .. 16 [
         a@[k] = k + 1;
     ]
     acc1 = 0;
     acc2 = 10;
-    loop (i:16 = 0 .. 16) [
+    loop i:16 = 0 .. 16 [
         acc1 = acc1 + a@[i];
         acc2 = acc2 + 3;
     ]
@@ -19,7 +19,7 @@ fn test_mixed_strides!(a:16@, b:16@) [
 
     p1 = 100;
     acc_z = 0;
-    loop (m:16 = 0 .. 16) [
+    loop m:16 = 0 .. 16 [
         b@[m] = (p1 + (m * 4));
         acc_z = acc_z + a@[m];
     ]
@@ -29,7 +29,7 @@ fn test_mixed_strides!(a:16@, b:16@) [
 
     p2 = 10;
     acc_w = 0;
-    loop (n:16 = 0 .. 16) [
+    loop n:16 = 0 .. 16 [
         b@[n] = b@[n] + (p2 + (n * 5));
         acc_w = acc_w + a@[n];
     ]
@@ -41,7 +41,7 @@ fn test_mixed_strides!(a:16@, b:16@) [
 
 fn test_s2_escape!(c:16@) [
     acc = 0;
-    loop (j:16 = 0 .. 16) [
+    loop j:16 = 0 .. 16 [
         y = 10 + acc;
         c@[j] = y;
         acc = acc + 1;
@@ -53,11 +53,9 @@ fn test_s2_escape!(c:16@) [
 ]
 
 fn main!() [
-    raw [
-        a:16@ = mmap!(0, 4096, 3, 34, -1, 0);
-        b:16@ = mmap!(0, 4096, 3, 34, -1, 0);
-        c:16@ = mmap!(0, 4096, 3, 34, -1, 0);
-    ]
+        a:16@ = mmap!(0, 4096, 3, 34, -1, 0)~;
+        b:16@ = mmap!(0, 4096, 3, 34, -1, 0)~;
+        c:16@ = mmap!(0, 4096, 3, 34, -1, 0)~;
     rc1 = test_mixed_strides!(a, b);
     if (rc1 != 0) [
         ret rc1;

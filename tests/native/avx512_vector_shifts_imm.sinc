@@ -4,18 +4,18 @@
 extern fn mmap!();
 
 fn test_shifts!(arr:64@) [
-    loop (i:64 = 0 .. 64) [
+    loop i:64 = 0 .. 64 [
         arr@[i] = (arr@[i] << 3) >> 1;
     ]
     ret 0;
 ]
 
 fn run_shifts!(arr:64@) [
-    loop (i:64 = 0 .. 64) [
+    loop i:64 = 0 .. 64 [
         arr@[i] = i + 1;
     ]
     test_shifts!(arr);
-    loop (k:64 = 0 .. 64) [
+    loop k:64 = 0 .. 64 [
         init_val = k + 1;
         expected = (init_val << 3) >> 1;
         if (arr@[k] != expected) [
@@ -26,9 +26,7 @@ fn run_shifts!(arr:64@) [
 ]
 
 fn main!() [
-    raw [
-        arr:64@ = mmap!(0, 4096, 3, 34, -1, 0);
-    ]
+        arr:64@ = mmap!(0, 4096, 3, 34, -1, 0)~;
     ret run_shifts!(arr);
 ]
 

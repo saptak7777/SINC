@@ -1,6 +1,6 @@
 # Chapter 4: Functions
 
-Functions in SINC accept up to 10 register arguments, compute a result, and return a 64-bit value in register `rax`:
+Functions in SINC accept up to 14 SPINE register arguments, compute a result, and return a 64-bit value in register `rax`:
 
 
 ```sinc
@@ -20,16 +20,14 @@ Functions are the primary abstraction block in SINC. By default, they are pure a
 
 ## Function Parameters & Return Types
 
-Functions define parameters inside parentheses `()`, separated by commas. SINC is typeless, so parameters do not have explicit type labels.
+Functions define parameters inside parentheses `()`, separated by commas. While every value is a 64-bit word at runtime, parameters can carry compile-time Trinity contracts (`idx:64` for `[0..64)` bounded scalars and `buf:64@` for bounded disjoint handles). Impure functions suffix their name with `!`.
 
-The function return value is specified by the `ret` keyword followed by an expression. Every function must end with `ret <expr>;` (use `ret 0;` when there is no meaningful return value). The compiler only emits the function exit epilogue on an explicit `ret` statement; omitting `ret` causes execution to fall off the end of the function.
+The function return value is specified by the `ret` keyword followed by an expression. Every function must end with `ret <expr>;` (use `ret 0;` when there is no meaningful return value). The compiler only emits the function exit epilogue on an explicit `ret` statement; omitting `ret` is rejected at compile time (Exit `5`).
 
 ---
 
 ## Hardware Calling Convention
 
-Function parameters are mapped sequentially across 10 general-purpose registers: `rax`, `rcx`, `rdx`, `rbx`, `rsi`, `rdi`, `r8`, `r9`, `r14`, and `r15`.
+Under the native SPINE ABI, up to 14 register arguments are passed directly in hardware registers in order: `rcx`, `rdx`, `rbx`, `rsi`, `rdi`, `r8`, `r9`, `r13`, `r14`, `r15`, `rax`, `r10`, `r11`, and `r12` (zero stack pushes).
 
-Arguments passed in these 10 hardware registers require zero stack memory pushes, executing at direct register speed. Additional arguments, if any, spill to 8-byte stack slots.
-
-Pure leaf functions (containing no inner loops, branches, or downstream function calls) are automatically flattened into their callers by the inliner pass (`ir_inline!`), removing `call`/`ret` jump overhead completely from the generated machine code.
+Pure or read-only leaf functions (no branches, loops, stores, or calls) are automatically inlined into their callers by `ir_inline!`, removing `call`/`ret` overhead completely.

@@ -11,7 +11,7 @@ This appendix provides authoritative engineering answers to common architectural
 4. [Q4: Why does SINC use a typeless 64-bit word model instead of a rich type hierarchy?](#q4-why-does-sinc-use-a-typeless-64-bit-word-model-instead-of-a-rich-type-hierarchy)
 5. [Q5: Why are `<=` and `>=` missing from the compiler? How do I write comparisons?](#q5-why-are--and--missing-from-the-compiler-how-do-i-write-comparisons)
 6. [Q6: How does SINC prevent memory leaks without `malloc`, `free`, or a Garbage Collector?](#q6-how-does-sinc-prevent-memory-leaks-without-malloc-free-or-a-garbage-collector)
-7. [Q7: Why do loops require static refinement bounds (`loop (i:100 = 0 .. 100)`)?](#q7-why-do-loops-require-static-refinement-bounds)
+7. [Q7: Why do loops require static refinement bounds (`loop i:100 = 0 .. 100`)?](#q7-why-do-loops-require-static-refinement-bounds)
 8. [Q8: Why does SINC target only x86-64 bare metal instead of relying on LLVM?](#q8-why-does-sinc-target-only-x86-64-bare-metal-instead-of-relying-on-llvm)
 9. [Q9: "One Way to Do One Thing": Why does SINC deliberately reject redundant syntax?](#q9-one-way-to-do-one-thing-why-does-sinc-deliberately-reject-redundant-syntax)
 10. [Q10: Why does SINC's strictness make it the ideal language for AI Code Generation?](#q10-why-does-sincs-strictness-make-it-the-ideal-language-for-ai-code-generation)
@@ -101,7 +101,7 @@ fn update_simulation!(world_arena, count) [
     vel_x = world_arena + VEL_X_OFFSET;
 
     // Stream contiguously through L1 cache with 100% prefetch efficiency!
-    loop (i:1000 = 0 .. count) [
+    loop i:1000 = 0 .. count [
         pos_x@[i] = pos_x@[i] + vel_x@[i];
     ]
     ret 0;
@@ -149,7 +149,7 @@ In physical x86-64 hardware, **all general-purpose registers (`RAX`, `RBX`, `RCX
 2. **Safety Without Type Bloat**:
    * Instead of 500,000 lines of complex type checking, SINC enforces safety through **The Chosen Trinity**:
      * **`!` Impure Sigil**: Guarantees pure math functions never touch memory or trigger side-effects.
-     * **`~` Linearity & Borrowing**: Variables are linear by default; trailing `~` allows explicit borrowing—guaranteeing resources are consumed without leaks or aliasing.
+     * **`~` & `:N@` Disjoint Handles**: Bounded handles `:N@` cannot silently alias (`b = a;` / `f!(a, a)` fails compile-time with Exit `8`); trailing `~` (`!` functions only) is the explicit escape hatch (`has_raw = 1`) for forging handles from arenas, aliasing, or bypassing static bounds. *(Replaced pre-`v0.0.3` move-once linear borrowing.)*
      * **`:` Refinement Bounds**: Proves buffer indices and loop boundaries statically to prevent out-of-bounds MMU fractures with zero runtime branches.
 
 ---
@@ -182,7 +182,7 @@ To keep SINC's Pratt expression parser **strictly single-pass with exactly one t
 *"If there is no `malloc`/`free` and no Garbage Collector, how does SINC allocate memory and prevent leaks?"*
 
 ### The Architectural Answer:
-SINC utilizes **Linear Bump Arenas (`steel/sys/arena.sinc`)** combined with **Linear Types (`~`)**:
+SINC utilizes **Linear Bump Arenas (`steel/sys/arena.sinc`)** combined with **Bounded Disjoint Handles (`:N@`)**:
 
 ```
 +-----------------------------------------------------------------------------------+
@@ -199,15 +199,15 @@ SINC utilizes **Linear Bump Arenas (`steel/sys/arena.sinc`)** combined with **Li
    Allocating $N$ bytes is a single pointer addition: `ARENA_NEXT = ARENA_NEXT + bytes`. Zero heap fragmentation, zero search-tree traversal.
 2. **Whole-Arena Free**:
    Releasing memory is resetting `ARENA_NEXT = ARENA_START` in 1 instruction.
-3. **Compile-Time Leak Elimination (Linear by Default)**:
-   In SINC, variables are **linear by default** and **cannot be dropped silently**. Passing a resource moves ownership; trailing `~` provides explicit non-consuming borrowing. If a function exits with an unconsumed active resource, the compiler refuses to build the binary (Error 8).
+3. **Compile-Time Alias & Leak Prevention (`:N@`)**:
+   Instead of `malloc`/`free` per object or move-once borrow ceremonies, handles live in pre-allocated bump arenas (`a:N@ = arena~;`), are passed cleanly across calls without `~`, and cannot silently create hidden aliases (`b = a;` / `f!(a, a)` halts compilation with Error `8`).
 
 ---
 
 ## Q7: Why do loops require static refinement bounds?
 
 ### The Question:
-*"Why do I have to write `loop (i:1000 = 0 .. count)` instead of a standard `while` loop?"*
+*"Why do I have to write `loop i:1000 = 0 .. count` instead of a standard `while` loop?"*
 
 ### The Compiler Answer:
 Unbounded loops make it difficult for a compiler to prove statically whether an index will stay within allocated bounds. Without compile-time proofs, compilers must emit runtime boundary checks on array accesses.
@@ -226,7 +226,7 @@ In SINC:
 
 ### The Philosophy: Direct Hardware Simplicity
 1. **Direct Machine Code Emission**:
-   By emitting x86-64 machine code directly without external dependencies, the entire SINC compiler is **`~75 KB`** (`3,705` LOC in `sinc/`) and compiles itself in **~4 milliseconds** (~4 to 5.5 ms wall-clock / ~3.4 ms CPU user time).
+   By emitting x86-64 machine code directly without external dependencies, the entire SINC compiler is **`~71 KB`** (`72,953 B` `sinc.elf`, `3,538` LOC in `sinc/`) and compiles itself in **~4 milliseconds** (~4 to 5.5 ms wall-clock / ~3.4 ms CPU user time).
 2. **Hardware SIB Optimization**:
    x86-64 features native Scale-Index-Base (SIB) memory addressing (`[base + index * 8 + disp]`), executing SINC array indexing in **1 physical clock cycle**. ARM requires multiple instructions to achieve the same result.
 3. **Strong Total Store Ordering (TSO)**:

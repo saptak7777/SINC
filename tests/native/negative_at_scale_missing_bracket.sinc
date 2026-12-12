@@ -1,0 +1,10 @@
+// COMPILE_ERROR: 7
+// Test: bare ptr@1 without [...] index brackets fails fast with syntax error 7
+extern fn mmap!();
+
+fn main!() [
+    buf = mmap!(0, 4096, 3, 34, -1, 0);
+    x = buf@1;
+    ret x;
+]
+

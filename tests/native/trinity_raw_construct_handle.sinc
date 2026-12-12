@@ -1,15 +1,13 @@
 // EXPECT: 42
-// Test: raw [ ... ] promotes validated raw mmap pointer to :8@ handle and enforces bounds/linearity outside raw
+// Test: Postfix ~ promotes validated raw mmap pointer to :8@ handle with bounds enforcement
 extern fn mmap!();
 
 fn main!() [
     p = mmap!(0, 4096, 3, 34, -1, 0);
-    if (p < 1) [
+    if p < 1 [
         ret 1;
     ]
-    raw [
-        buf:8@ = p;
-    ]
+    buf:8@ = p~;
     buf@[0] = 42;
     p2 = buf~;
     ret p2@[0];

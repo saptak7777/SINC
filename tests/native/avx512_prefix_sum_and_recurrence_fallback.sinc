@@ -4,7 +4,7 @@ extern fn mmap!();
 
 fn test_prefix!(a, b) [
     acc = 0;
-    loop (j:16 = 0 .. 16) [
+    loop j:16 = 0 .. 16 [
         acc = acc + a@[j];
         b@[j] = acc;
     ]
@@ -13,7 +13,7 @@ fn test_prefix!(a, b) [
         ret 1;
     ]
     acc2 = 10;
-    loop (k:16 = 0 .. 16) [
+    loop k:16 = 0 .. 16 [
         b@[k] = acc2;
         acc2 = acc2 + a@[k];
     ]
@@ -26,7 +26,7 @@ fn test_prefix!(a, b) [
 fn test_recurrence_and_escape!(a) [
     // Geometric doubling: 1 * 2^16 = 65536
     g = 1;
-    loop (i:16 = 0 .. 16) [
+    loop i:16 = 0 .. 16 [
         g = g + g;
     ]
     if (g != 65536) [
@@ -35,7 +35,7 @@ fn test_recurrence_and_escape!(a) [
     // Non-reduction escape inside loop body
     acc = 0;
     out_x = 0;
-    loop (j:16 = 0 .. 16) [
+    loop j:16 = 0 .. 16 [
         acc = acc + a@[j];
         out_x = acc + 1;
     ]
@@ -44,7 +44,7 @@ fn test_recurrence_and_escape!(a) [
     ]
     // Mid-loop overwrite of accumulator
     ov = 3;
-    loop (m:16 = 0 .. 16) [
+    loop m:16 = 0 .. 16 [
         ov = ov + a@[m];
         ov = 5;
     ]
@@ -53,7 +53,7 @@ fn test_recurrence_and_escape!(a) [
     ]
     // Subtract with acc on RHS (term - acc)
     sub_r = 1;
-    loop (n:16 = 0 .. 16) [
+    loop n:16 = 0 .. 16 [
         sub_r = 10 - sub_r;
     ]
     // 1 -> 9 -> 1 -> ... (16 steps = 1)
@@ -66,7 +66,7 @@ fn test_recurrence_and_escape!(a) [
 fn main!() [
     a = mmap!(0, 4096, 3, 34, -1, 0);
     b = mmap!(0, 4096, 3, 34, -1, 0);
-    loop (i:16 = 0 .. 16) [
+    loop i:16 = 0 .. 16 [
         a@[i] = 1;
     ]
     rc1 = test_prefix!(a, b);

@@ -71,7 +71,7 @@ def generate_sinc_source(expr, var_values):
     lines = [
         "fn helper(x) [",
         "    sum = 0;",
-        "    loop (i:5 = 0 .. 1) [",
+        "    loop i:5 = 0 .. 1 [",
         "        sum = sum + x;",
         "    ]",
         "    ret sum;",
@@ -172,32 +172,32 @@ def generate_program_pair(rng):
         "]",
         "fn dyn_val(x) [",
         "    s = 0;",
-        "    loop (di:2 = 0 .. 1) [ s = x; ]",
+        "    loop di:2 = 0 .. 1 [ s = x; ]",
         "    ret s;",
         "]",
         "fn raw_copy!(p, q) [",
-        "    loop (ri:16 = 0 .. 16) [",
+        "    loop ri:16 = 0 .. 16 [",
         "        q@[ri] = p@[ri] + 3;",
         "    ]",
         "    ret 0;",
         "]",
         "fn vec_kernel!(a:24@, b:24@, raw_buf, acc_in, k_sh, m1, m2) [",
-        "    loop (i:24 = 0 .. 24) [",
+        "    loop i:24 = 0 .. 24 [",
         "        b@[i] = a@[i] + (i * m1) + acc_in;",
         "    ]",
         "    ov = 99;",
-        "    loop (p:16 = 0 .. 16) [",
+        "    loop p:16 = 0 .. 16 [",
         "        ov = p * m2 + 1;",
         "        a@[p] = ov;",
         "    ]",
         f"    _ = raw_copy!(raw_buf, raw_buf + {ov_off * 8});",
-        "    loop (si:16 = 0 .. 16) [",
+        "    loop si:16 = 0 .. 16 [",
         f"        a@[si] = (b@[si] >> {sh_c}) ^ ((a@[si] << k_sh) + (b@[si] >> k_sh));",
         "    ]",
         "    r = 0;",
-        "    loop (o:16 = 0 .. 16) [",
+        "    loop o:16 = 0 .. 16 [",
         "        in_acc = 0;",
-        "        loop (j:16 = 0 .. 16) [",
+        "        loop j:16 = 0 .. 16 [",
         "            in_acc = in_acc + b@[j] - (j * m2);",
         "        ]",
         "        r = r + in_acc + o + i;",
@@ -206,10 +206,8 @@ def generate_program_pair(rng):
         f"    ret (r + ov + a@[15] + b@[23] + hi_chk + raw_buf@[{15 + ov_off}]) & 255;",
         "]",
         "fn main!() [",
-        "    raw [",
-        "        a:24@ = mmap!(0, 4096, 3, 34, -1, 0);",
-        "        b:24@ = mmap!(0, 4096, 3, 34, -1, 0);",
-        "    ]",
+        "    a:24@ = mmap!(0, 4096, 3, 34, -1, 0)~;",
+        "    b:24@ = mmap!(0, 4096, 3, 34, -1, 0)~;",
         "    raw_buf = mmap!(0, 4096, 3, 34, -1, 0);",
     ]
     lc = [
@@ -284,7 +282,7 @@ def generate_program_pair(rng):
             ls.append(f"    acc = acc + mut_leaf(x, y, z + {k});")
             lc.append(f"    acc = acc + mut_leaf(x, y, z + {k});")
         elif kind == "zero":
-            ls.append("    loop (zi:8 = 0 .. 0) [ x = 77; ]")
+            ls.append("    loop zi:8 = 0 .. 0 [ x = 77; ]")
             lc.append("    for (int64_t zi = 0; zi < 0; zi++) { x = 77; }")
 
     for si, sv in enumerate(spill_vals):

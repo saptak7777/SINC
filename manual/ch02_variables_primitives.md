@@ -23,7 +23,7 @@ Because SINC compiles directly to x86-64 machine code without a virtual machine 
 1. One of the **10 general-purpose CPU registers** (`rax`, `rcx`, `rdx`, `rbx`, `rsi`, `rdi`, `r8`, `r9`, `r14`, `r15`), or
 2. An 8-byte stack slot when all 10 registers are busy (keeping `r10` and `r11` as scratch registers, `rsp`, `rbp`, `r12`, and `r13` reserved, and 30 vector registers available for loops).
 
-All arithmetic operations (`+`, `-`, `*`, `/`) and bitwise operators (`&`, `|`, `^`, `<<`, `>>`) operate natively on 64-bit words using direct physical CPU instructions (`add`, `sub`, `imul`, `idiv`, `and`, `or`, `xor`, `shl`, `sar`).
+All arithmetic operations (`+`, `-`, `*`, `/`) and bitwise operators (`&`, `|`, `^`, `<<`, `>>`) operate natively on 64-bit words using direct physical CPU instructions (`add`, `sub`, `imul`, `idiv`, `and`, `or`, `xor`, `shl`/`shlx`, `sar`/`sarx`).
 
 ---
 
@@ -44,8 +44,8 @@ Constants are defined at the top level of the file using the `const` keyword. Th
 
 ---
 
-## Resource Ownership: Buffers and Pointers
+## Bounds, Disjoint Handles, and the `~` Override
 
-In SINC, plain numbers are copied freely and can be reused without restriction. However, memory resources—such as bounded buffers (`buf:64`) and pointer parameters (`ptr@`)—follow strict single-ownership rules:
-1. **Move by Default**: Passing a buffer or assigning `b = a;` transfers ownership to `b`. Once moved, `a` cannot be read again.
-2. **Borrowing with `~`**: If you want to inspect a buffer without transferring ownership, append a trailing tilde: `b = a~;`.
+In SINC `v0.0.3`, scalars are copied freely (`b = a;`), bounded scalars carry `[0..N)` interval refinements (`idx:64`), and bounded memory slices carry `:N@` handle capacity (`buf:64@`):
+1. **Disjoint Handles (`:N@`)**: Passing or assigning a bounded handle normally guarantees alias-freedom (`b = a;` or `f!(a, a)` is rejected at compile time with Error `8`).
+2. **Explicit Escape (`~`)**: Appending `~` inside a `!` function (`buf:64@ = arena~;`, `b = a~;`, `arr@[idx~]`) explicitly grants raw forging, aliasing, or unchecked indexing while setting `has_raw = 1` in the `.safe v2` certificate.

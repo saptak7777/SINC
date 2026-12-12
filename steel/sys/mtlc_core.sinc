@@ -8,7 +8,7 @@
 // ==========================================
 
 fn mtlc_wait_slot_done!(slot_ptr, expected_epoch) [
-    loop (iter = 0 .. 1000000000) [
+    loop iter = 0 .. 1000000000 [
         if (slot_ptr.MTLC_SLOT_DONE == expected_epoch) [
             ret MTLC_OK;
         ]
@@ -20,7 +20,7 @@ fn mtlc_wait_slot_done!(slot_ptr, expected_epoch) [
 fn mtlc_worker_wait!(slot_ptr, last_epoch) [
     hdr = slot_ptr.MTLC_SLOT_POOL;
     epoch_ptr = hdr + (MTLC_EPOCH << 3);
-    loop (iter = 0 .. 1000000000) [
+    loop iter = 0 .. 1000000000 [
         cur = hdr.MTLC_EPOCH;
         if (cur == MTLC_EPOCH_SHUTDOWN) [
             ret 0;
@@ -71,7 +71,7 @@ fn mtlc_run!(hdr, out, in0, in1, shared, scalar, n_words) [
     if ((n_words < 0) | (((w_mask & 1) != 0) & (((out & 63) != 0) | (!(out < out_end))))) [
         mtlc_hal_fail!(45);
     ]
-    loop (i:4 = 0 .. 4) [
+    loop i:4 = 0 .. 4 [
         cap = hdr@[(MTLC_CAP0 + i)];
         if (cap > 0) [
             arg = hdr@[(MTLC_ARG0 + i)];
@@ -99,7 +99,7 @@ fn mtlc_run!(hdr, out, in0, in1, shared, scalar, n_words) [
     mtlc_hal_wake!(hdr + (MTLC_EPOCH << 3), w_cnt - 1);
     res0 = mtlc_dispatch_tile!(hdr, 0);
     mtlc_worker_done!(slots, next_ep, res0);
-    loop (p = 1 .. p_cnt) [
+    loop p = 1 .. p_cnt [
         slot_ptr = slots + ((p << MTLC_PAIR_SHIFT) << 3);
         rc = mtlc_wait_slot_done!(slot_ptr, next_ep);
         if (rc < 0) [
@@ -113,7 +113,7 @@ fn mtlc_fold_pairs!(hdr) [
     p_cnt = hdr.MTLC_PHYS_CORES;
     slots = hdr.MTLC_SLOTS_PTR;
     total = 0;
-    loop (p = 0 .. p_cnt) [
+    loop p = 0 .. p_cnt [
         total = total + slots@[((p << MTLC_PAIR_SHIFT) + MTLC_SLOT_PAIR_SUM)];
     ]
     ret total;

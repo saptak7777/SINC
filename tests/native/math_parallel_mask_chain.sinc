@@ -2,7 +2,7 @@
 // Test: Parallel bitwise masking chain from single loop variable
 fn main() [
     total = 0;
-    loop (i:100 = 0 .. 100) [
+    loop i:100 = 0 .. 100 [
         m1 = i & 1;
         m2 = i & 2;
         m3 = i & 4;

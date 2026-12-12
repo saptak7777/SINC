@@ -29,7 +29,7 @@ SINC functions can be compiled directly into a self-contained 64-byte header `.s
 
 ### The `.safe` v2 Binary Header Layout
 
-A `.safe` v2 file (`v0.0.2+`) begins with a **64-byte descriptor & capability header** (`8 × uint64_t`):
+A `.safe` v2 file (`v0.0.2+`, unified certificate layout in `v0.0.3`) begins with a **64-byte descriptor & capability header** (`8 × uint64_t`):
 
 | Offset (Bytes) | Field | Type | Description |
 | :---: | :---: | :---: | :--- |
@@ -38,7 +38,7 @@ A `.safe` v2 file (`v0.0.2+`) begins with a **64-byte descriptor & capability he
 | `16 .. 23` | `main_offset` | `uint64_t` | Byte offset from code payload start to the `main` entrypoint |
 | `24 .. 31` | `alignment` | `uint64_t` | Header size / hardware cache-line alignment (`64` bytes in `.safe` v2; `32` bytes in legacy v1) |
 | `32 .. 39` | `cert_flags` | `uint64_t` | Packed static contract: `fn_eff` (`bits 0..7`), `has_raw` (`bit 8`), `write_mask` (`bits 16..23`), `param_cnt` (`bits 24..31`) |
-| `40 .. 63` | `param_caps[0..4]` | `uint32_t[5]` | Per-parameter 32-bit contracts (2 per word in words `5..7`): `bits 0..27` = `:N` word capacity, `bit 28` = linear handle (`META_HANDLE`) |
+| `40 .. 63` | `param_caps[0..4]` | `uint32_t[5]` | Per-parameter 32-bit contracts (2 per word in words `5..7`): `bits 0..27` = `:N` word capacity, `bit 28` = disjoint handle (`META_HANDLE`) |
 
 The entrypoint address in memory is dynamically derived from `alignment` (`hdr[3]`, which equals `64` for `.safe` v2):
 $$\text{Entry Address} = \text{mmap\_base} + \text{alignment} + \text{main\_offset}$$

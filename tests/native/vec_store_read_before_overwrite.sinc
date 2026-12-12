@@ -4,7 +4,7 @@ extern fn mmap!();
 
 fn zero_trip(n) [
     x = 10;
-    loop (i:12 = 0 .. n) [
+    loop i:12 = 0 .. n [
         x = 5;
     ]
     ret x;
@@ -13,7 +13,7 @@ fn zero_trip(n) [
 fn main!() [
     a = mmap!(0, 4096, 3, 34, -1, 0);
     x = 10;
-    loop (i:16 = 0 .. 16) [
+    loop i:16 = 0 .. 16 [
         a@[i] = x;
         x = 5;
     ]

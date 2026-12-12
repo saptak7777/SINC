@@ -9,7 +9,7 @@ fn f(c) [
 
 fn main() [
     c = 1;
-    loop (i:2 = 0 .. 1) [
+    loop i:2 = 0 .. 1 [
         c = 0;
     ]
     ret f(c);

@@ -11,8 +11,6 @@ fn main!() [
     if (raw_p < 1) [
         ret 1;
     ]
-    raw [
-        arr:4@ = raw_p;
-    ]
+        arr:4@ = raw_p~;
     ret get_elem!(arr, 1000000);
 ]

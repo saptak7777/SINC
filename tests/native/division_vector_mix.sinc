@@ -3,7 +3,7 @@
 fn main() [
     divisor = 4;
     acc = 0;
-    loop (i = 0 .. 10) [
+    loop i = 0 .. 10 [
         dividend = i * 20; // 0, 20, 40, ...
         q = dividend / divisor; // 0, 5, 10, ...
         acc = acc + q; // 0 + 5 + 10 + ... + 45 = 225

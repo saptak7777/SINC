@@ -37,7 +37,7 @@ fn slot_get_hash!(table, slot_id) [
 ]
 
 fn slot_find_by_hash!(table, hash_val) [
-    loop (i = 0 .. LIT_MAX_SLOTS) [
+    loop i = 0 .. LIT_MAX_SLOTS [
         idx = slot_offset(i);
         entry = table@[idx];
         if (entry != 0) [
@@ -52,7 +52,7 @@ fn slot_find_by_hash!(table, hash_val) [
 ]
 
 fn slot_find_free!(table) [
-    loop (i = 0 .. LIT_MAX_SLOTS) [
+    loop i = 0 .. LIT_MAX_SLOTS [
         idx = slot_offset(i);
         entry = table@[idx];
         if (entry == 0) [

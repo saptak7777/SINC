@@ -4,7 +4,7 @@ fn main() [
     x = 5;
     y = 10;
     total = 0;
-    loop (i:50 = 0 .. 50) [
+    loop i:50 = 0 .. 50 [
         if ((i & 1) == 0) [
             x = x + 2;
             y = y + 1;

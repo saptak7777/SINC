@@ -11,9 +11,7 @@ fn main!() [
     if (raw_p < 1) [
         ret 1;
     ]
-    raw [
-        packet:8@ = raw_p;
-    ]
+        packet:8@ = raw_p~;
     consume_it!(packet~);
     x = 10;
     a = x;

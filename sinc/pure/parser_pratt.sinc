@@ -5,7 +5,7 @@
 
 fn parser_init_pratt!(lut) [
     // 1. Terminate non-operator indices (default 0)
-    loop (i:10000000 = 0 .. 32) [
+    loop i:10000000 = 0 .. 32 [
         lut@[i] = 0;
     ]
 
@@ -38,27 +38,28 @@ fn parser_init_pratt!(lut) [
 fn check_meta_compat!(want_m, got_m) [
     want_hi = (want_m >> 32) & 268435455;
     got_hi  = (got_m >> 32) & 268435455;
-    if (((want_m & META_LINEAR) != 0) & ((got_m & META_LINEAR) == 0)) [
-        sys_exit!(8);
-    ]
-    want_h = (want_m & META_HANDLE) != 0;
-    if ((want_hi > 0) & ((want_h & ((got_hi < want_hi) | ((got_m & META_HANDLE) == 0))) | ((want_h == 0) & ((got_hi == 0) | (got_hi > want_hi) | ((got_m & META_HANDLE) != 0))))) [
+    want_h     = (want_m & META_HANDLE) != 0;
+    bad_handle = want_h & ((got_hi < want_hi) | ((got_m & META_HANDLE) == 0));
+    bad_scalar = (want_h == 0) & ((got_hi == 0) | (got_hi > want_hi) | ((got_m & META_HANDLE) != 0));
+    if ((want_hi > 0) & (bad_handle | bad_scalar)) [
         sys_exit!(15);
     ]
     ret 0;
 ]
 
-fn emit_mem_op!(ctx, base, idx_val, disp_words, scale) [
-    if (ctx@[11] != 0) [
+fn emit_mem_op!(ctx, base, idx_val, disp_words, scale, base_trusted) [
+    idx_trusted = (idx_val != -1) & (ctx@[20] == (idx_val + 1));
+    trusted     = base_trusted | idx_trusted;
+    base_m      = ctx@[17]@[base];
+    base_cap    = (base_m >> 32) & 268435455;
+    is_handle   = (base_m & META_HANDLE) != 0;
+    if ((ctx@[11] != 0) & ((is_handle & (base_cap > 0) & (trusted == 0)) == 0)) [
         sys_exit!(14);
     ]
-    base_m    = ctx@[17]@[base];
-    base_cap  = (base_m >> 32) & 268435455;
-    is_handle = (base_m & META_HANDLE) != 0;
     if ((base_cap > 0) & (is_handle == 0)) [
         sys_exit!(15);
     ]
-    if (base_cap > 0) [
+    if ((base_cap > 0) & (trusted == 0)) [
         if (idx_val != -1) [
             im   = ctx@[17]@[idx_val];
             i_lo = im & 4294967295;
@@ -72,7 +73,7 @@ fn emit_mem_op!(ctx, base, idx_val, disp_words, scale) [
             ]
         ]
     ]
-    flags = (is_handle * FLAG_LINEAR_NO_ALIAS) | ((is_handle & (base_cap > 0)) * FLAG_SAFE_SPEC);
+    flags = (is_handle * FLAG_LINEAR_NO_ALIAS) | ((is_handle & (base_cap > 0) & (trusted == 0)) * FLAG_SAFE_SPEC);
     ret ir_emit_raw!(ctx, IR_OP_LOAD_IND | flags, scale, -1, base, idx_val, disp_words * 8, base_cap);
 ]
 
@@ -100,13 +101,15 @@ fn parse_ident_primary!(min_bp, ctx, bindings, sym_id, tok_flags) [
         parser_advance!(ctx);
         argc = 0;
         more = 1;
-        loop (ca:14 = 0 .. 14) [
+        loop ca:14 = 0 .. 14 [
             if (more != 0) [
                 ct = out_token.TOK_TYPE;
                 if ((ct == 245) | (ct == 0)) [
                     more = 0;
                 ] else [
-                    cargs@[argc] = parse_expr!(257, ctx, bindings);
+                    av           = parse_expr!(257, ctx, bindings);
+                    arg_trusted  = (ctx@[20] == (av + 1));
+                    cargs@[argc] = av | (arg_trusted << 30);
                     argc         = argc + 1;
                     if (out_token.TOK_TYPE == 252) [
                         parser_advance!(ctx);
@@ -129,34 +132,37 @@ fn parse_ident_primary!(min_bp, ctx, bindings, sym_id, tok_flags) [
         c_p_specs = 0;
         c_p_cnt   = 0;
         if (cdesc < 4096) [
-            ctx@[7] = ctx@[7] | 1024;
+            ctx@[7] = ctx@[7] | 256;
         ]
         if (cdesc > 4095) [
-            call_eff = (cdesc@[12] >> 2) & 255;
-            if ((ctx@[11] != 0) & (call_eff != 0)) [
+            call_eff = cdesc@[12] & 255;
+            if ((ctx@[11] != 0) & (call_eff > 1)) [
                 sys_exit!(5);
             ]
-            ctx@[7]   = ctx@[7] | (cdesc@[12] & 1024);
+            ctx@[7]   = ctx@[7] | (cdesc@[12] & 256);
             c_p_specs = cdesc@[4];
             c_p_cnt   = cdesc@[5];
             if ((!(cdesc@[10] < 0)) & (argc != c_p_cnt)) [
                 sys_exit!(6);
             ]
         ]
-        loop (ai:32 = 0 .. argc) [
+        tr_mask = 0;
+        loop ai:32 = 0 .. argc [
             raw_av     = cargs@[ai];
             av         = raw_av & 65535;
+            arg_tr     = (raw_av >> 30) & 1;
+            tr_mask    = tr_mask | (arg_tr << ai);
             cargs@[ai] = av;
-            got_m      = ctx@[17]@[av] & (-1 - (((raw_av >> 30) & 1) * META_LINEAR));
+            got_m      = ctx@[17]@[av];
             if ((cdesc > 1) & (ai < c_p_cnt)) [
                 check_meta_compat!(c_p_specs@[ai], got_m);
-                if ((((cdesc@[12] >> 11) >> ai) & 1) != 0) [
-                    ctx@[7] = ctx@[7] | ((ctx@[17]@[av] & 255) << 11);
+                if ((((cdesc@[12] >> 16) >> ai) & 1) != 0) [
+                    ctx@[7] = ctx@[7] | ((got_m & 255) << 16);
                 ]
             ]
-            if ((got_m & META_HANDLE) != 0) [
-                loop (aj:32 = 0 .. ai) [
-                    if (cargs@[aj] == av) [
+            if (((got_m & META_HANDLE) != 0) & (arg_tr == 0)) [
+                loop aj:32 = 0 .. ai [
+                    if ((cargs@[aj] == av) & (((tr_mask >> aj) & 1) == 0)) [
                         sys_exit!(8);
                     ]
                 ]
@@ -169,15 +175,7 @@ fn parse_ident_primary!(min_bp, ctx, bindings, sym_id, tok_flags) [
         call_entry@[2] = cargs;
         ret ir_emit_raw!(ctx, IR_OP_CALL | (call_eff << 48), call_eff < 2, -1, -1, -1, call_idx, 0);
     ]
-    in_call_arg  = ((nt == 252) | (nt == 245)) & ((min_bp & 256) != 0);
-    allow_borrow = (nt == 126) | (nt == 253) | (in_call_arg != 0);
-    do_move      = (tok_flags & FLAG_LINEAR) == 0;
-    use_mode     = (allow_borrow * 2) | (do_move * 3);
-    lhs          = bindings_touch!(ctx@[15], bindings, ctx@[17], sym_id, use_mode, 0);
-    if ((in_call_arg != 0) & (do_move == 0) & ((ctx@[17]@[lhs] & META_LINEAR) != 0)) [
-        lhs = lhs | 1073741824;
-    ]
-    ret lhs;
+    ret bindings_get!(bindings, sym_id);
 ]
 
 fn parse_postfix_infix!(min_bp, ctx, bindings, lhs) [
@@ -185,47 +183,81 @@ fn parse_postfix_infix!(min_bp, ctx, bindings, lhs) [
     const_table = ctx@[10];
     pratt_lut   = ctx@[1];
     bp          = min_bp & 255;
-    loop (step:10000000 = 0 .. 10000000) [
+    loop step:10000000 = 0 .. 10000000 [
         tok_type = out_token.TOK_TYPE;
-        if (tok_type == 126) [
+        if (tok_type == 124) [
+            if (ctx@[11] != 0) [
+                sys_exit!(14);
+            ]
+            ctx@[7]  = ctx@[7] | 256;
+            ctx@[20] = lhs + 1;
             parser_advance!(ctx);
-            idx_val = -1;
-            scale   = 0;
-            if (out_token.TOK_TYPE == 246) [
+        ] else [
+            if (tok_type == 126) [
+                base_trusted = (ctx@[20] == (lhs + 1));
                 parser_advance!(ctx);
-                scale   = 8;
-                idx_val = parse_expr!(16, ctx, bindings);
-                if (out_token.TOK_TYPE == 114) [
-                    parser_advance!(ctx);
+                idx_val = -1;
+                scale   = 0;
+                if ((out_token.TOK_TYPE == 10) | (out_token.TOK_TYPE == 246)) [
+                    scale = 8;
                     if (out_token.TOK_TYPE == 10) [
                         scale = out_token.TOK_VAL;
                         parser_advance!(ctx);
                     ]
+                    parser_expect!(ctx, 246, 7);
+                    idx_val = parse_expr!(0, ctx, bindings);
+                    parser_expect!(ctx, 247, 7);
                 ]
-                parser_expect!(ctx, 247, 7);
-            ]
-            lhs = emit_mem_op!(ctx, lhs, idx_val, 0, scale);
-        ] else [
-            if (tok_type == 253) [
-                parser_advance!(ctx);
-                sym_id = parser_expect!(ctx, 9, 8);
-                idx    = sym_id * 2;
-                if (const_table@[idx] != 1) [
-                    sys_exit!(7);
-                ]
-                lhs = emit_mem_op!(ctx, lhs, -1, const_table@[(idx + 1)], 0);
+                lhs = emit_mem_op!(ctx, lhs, idx_val, 0, scale, base_trusted);
             ] else [
-                op_data = 0;
-                if ((tok_type > 111) & (tok_type < 133)) [
-                    op_data = pratt_lut@[(tok_type - 112)];
+                if (tok_type == 253) [
+                    base_trusted = (ctx@[20] == (lhs + 1));
+                    parser_advance!(ctx);
+                    sym_id = parser_expect!(ctx, 9, 8);
+                    idx    = sym_id * 2;
+                    if (const_table@[idx] != 1) [
+                        sys_exit!(7);
+                    ]
+                    lhs = emit_mem_op!(ctx, lhs, -1, const_table@[(idx + 1)], 0, base_trusted);
+                ] else [
+                    op_data = 0;
+                    if ((tok_type > 111) & (tok_type < 133)) [
+                        op_data = pratt_lut@[(tok_type - 112)];
+                    ]
+                    if ((op_data == 0) | ((op_data & 255) < bp)) [
+                        ret lhs;
+                    ]
+                    parser_advance!(ctx);
+                    r_val   = parse_expr!((op_data >> 8) & 255, ctx, bindings);
+                    op_meta = (op_data >> 16) & 255;
+                    aux      = (op_data >> 24) & 255;
+                    r1       = ctx@[17]@[lhs];
+                    r2       = ctx@[17]@[r_val];
+                    lo1      = r1 & 4294967295;
+                    hi1      = (r1 >> 32) & 268435455;
+                    lo2      = r2 & 4294967295;
+                    hi2      = (r2 >> 32) & 268435455;
+                    res_lo   = 0;
+                    res_hi   = 0;
+                    if ((op_meta == 4) & (((r1 | r2) & META_HANDLE) == 0)) [
+                        if ((aux == 0) & (hi1 > lo1) & (hi2 > lo2) & ((hi1 + hi2 - 1) < 268435455)) [
+                            res_lo = lo1 + lo2;
+                            res_hi = hi1 + hi2 - 1;
+                        ]
+                        if ((aux == 2) & (hi1 > lo1) & (hi2 > lo2) & (hi1 < 16384) & (hi2 < 16384)) [
+                            res_lo = lo1 * lo2;
+                            res_hi = ((hi1 - 1) * (hi2 - 1)) + 1;
+                        ]
+                        if ((aux == 4) & ((hi1 > 0) | (hi2 > 0))) [
+                            res_hi = hi1;
+                            if ((res_hi == 0) | ((hi2 > 0) & (hi2 < res_hi))) [
+                                res_hi = hi2;
+                            ]
+                        ]
+                    ]
+                    res_rng = ((op_meta == 5) << 33) | res_lo | (res_hi << 32);
+                    lhs     = ir_emit_raw!(ctx, op_meta, aux, -1, lhs, r_val, 0, res_rng);
                 ]
-                if ((op_data == 0) | ((op_data & 255) < bp)) [
-                    ret lhs;
-                ]
-                parser_advance!(ctx);
-                r_val   = parse_expr!((op_data >> 8) & 255, ctx, bindings);
-                op_meta = (op_data >> 16) & 255;
-                lhs     = ir_emit_raw!(ctx, op_meta, (op_data >> 24) & 255, -1, lhs, r_val, 0, (op_meta == 5) << 33);
             ]
         ]
     ]
@@ -233,6 +265,7 @@ fn parse_postfix_infix!(min_bp, ctx, bindings, lhs) [
 ]
 
 fn parse_expr!(min_bp, ctx, bindings) [
+    ctx@[20]  = 0;
     out_token = ctx@[3];
     tok_type  = out_token.TOK_TYPE;
     lhs       = -1;

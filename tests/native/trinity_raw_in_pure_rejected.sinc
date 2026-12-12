@@ -1,9 +1,7 @@
 // COMPILE_ERROR: 14
-// Test: raw [ ... ] block is banned inside pure fn (missing !)
+// Test: Postfix ~ escape is banned inside pure fn (missing !)
 fn bad_pure(p) [
-    raw [
-        buf:8@ = p;
-    ]
+    buf:8@ = p~;
     ret 0;
 ]
 

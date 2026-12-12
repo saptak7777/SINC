@@ -7,16 +7,14 @@ fn main!() [
     if (raw_p < 1) [
         ret 1;
     ]
-    raw [
-        buf:8@ = raw_p;
-    ]
+        buf:8@ = raw_p~;
     buf@[0] = 0;
     k = 10;
     if (buf@[0] != 0) [
         k = 0;
     ]
     cnt = 0;
-    loop (i:100 = 0 .. k) [
+    loop i:100 = 0 .. k [
         cnt = cnt + 1;
     ]
     ret cnt;

@@ -13,24 +13,22 @@ fn mut_leaf(u, v, w) [
 
 fn dyn_val(x) [
     s = 0;
-    loop (di:2 = 0 .. 1) [
+    loop di:2 = 0 .. 1 [
         s = x;
     ]
     ret s;
 ]
 
 fn vec_kernel!(a:24@, b:24@, raw_buf, acc_in, k_sh, m1, m2) [
-    loop (i:24 = 0 .. 24) [
+    loop i:24 = 0 .. 24 [
         b@[i] = a@[i];
     ]
     ret 18 + raw_buf@[0] + acc_in - acc_in + k_sh - k_sh + m1 - m1 + m2 - m2;
 ]
 
 fn main!() [
-    raw [
-        a:24@ = mmap!(0, 4096, 3, 34, -1, 0);
-        b:24@ = mmap!(0, 4096, 3, 34, -1, 0);
-    ]
+        a:24@ = mmap!(0, 4096, 3, 34, -1, 0)~;
+        b:24@ = mmap!(0, 4096, 3, 34, -1, 0)~;
     raw_buf = mmap!(0, 4096, 3, 34, -1, 0);
     x = -19;
     y = 9;

@@ -27,8 +27,8 @@ fn slim_mutate_safe!(arena, in_path, out_path, target_mutant_idx) [
     // Scan and mutate target opcode
     mutant_count = 0;
     mutated = 0;
-    loop (i:10000000 = 0 .. code_len) [
-        b = code_buf@[i * 1];
+    loop i:10000000 = 0 .. code_len [
+        b = code_buf@1[i];
         mutated_b = b;
 
         // 1. ADD <-> SUB (0x01 <-> 0x29)
@@ -49,7 +49,7 @@ fn slim_mutate_safe!(arena, in_path, out_path, target_mutant_idx) [
 
         // 3. Near Jcc after 0x0F (JE <-> JNE, JL <-> JGE, JLE <-> JG)
         if (i > 0) [
-            if (code_buf@[(i - 1) * 1] == 15) [
+            if (code_buf@1[i - 1] == 15) [
                 if (b == 132) [
                     mutated_b = 133;
                 ]
@@ -74,7 +74,7 @@ fn slim_mutate_safe!(arena, in_path, out_path, target_mutant_idx) [
         if (mutated_b != b) [
             if (mutant_count == target_mutant_idx) [
                 if (mutated == 0) [
-                    code_buf@[i * 1] = mutated_b;
+                    code_buf@1[i] = mutated_b;
                     mutated = 1;
                 ]
             ]

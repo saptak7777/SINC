@@ -23,19 +23,17 @@ No imports, no type labels, no setup. Every value is a 64-bit CPU word.
 
 ## Compiling & Running
 
-For v0.0.1 / v1, we keep things simple and manual. No package manager or complex build tools. Just simple binaries doing their job.
+In `v0.0.3`, compilation stays simple and manual — no package manager or heavy build frameworks, just clean binaries following `<input> <output>` conventions (`./converter`, `bin/converter`, or `/tmp/converter`).
 
-All tools follow a clean `<input> <output>` convention. Output destinations are never hardcoded—you pass whatever path you want for both the intermediate `.safe` payload and the final executable (e.g. `./converter`, `bin/converter`, or `/tmp/converter`).
-
-You can compile SINC programs either as single standalone files or as multi-file projects using a `build.staff` manifest.
+You can compile SINC programs either as single standalone files via `./bin/sinc` (which runs `bin/trg_encode` and `bin/sinc.elf`), or as multi-file projects via `./bin/staff` with a `build.staff` manifest.
 
 
 ### 1. Direct Compiler Invocation (Single File)
 If you are compiling a single standalone file:
 
 ```bash
-# 1. Compile source directly into a .safe machine code payload
-./bin/sinc.elf converter.sinc converter.safe
+# 1. Compile source into a .safe machine code payload (use bin/sinc for .sinc, or bin/sinc.elf for .trg)
+./bin/sinc converter.sinc converter.safe
 
 # 2. Package the .safe payload into a standalone Linux ELF binary
 ./bin/packager_bin converter.safe ./converter
@@ -104,5 +102,5 @@ fn main!() [
 ]
 ```
 
-Why square brackets? To keep the lexer and parser as simple and fast as possible. Using square brackets for blocks and round parentheses `()` for conditions and arguments allows the compiler to determine context with exactly one token of lookahead. This simplicity is why SINC compiles at over **1,000,000 lines per second** without complex parsing states.
+Why square brackets? To keep the lexer and parser as simple and fast as possible. Using square brackets `[ ... ]` for blocks and keeping keywords down to just **7** allows the compiler to parse directly to the flat IR tape with 1-token lookahead at over **1,000,000 lines per second**.
 

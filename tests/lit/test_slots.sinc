@@ -16,7 +16,7 @@ fn main!(argc, argv_ptr) [
 
     total_words = LIT_MAX_SLOTS * SLOT_STRIDE_WORDS;
     table = arena_alloc_words!(arena, total_words);
-    loop (i = 0 .. total_words) [
+    loop i = 0 .. total_words [
         table@[i] = 0;
     ]
 

@@ -6,7 +6,7 @@ fn bench_jacobi_stencil() [
     r = 40;
     f = 50;
     b = 60;
-    loop (step:50000000 = 0 .. 50000000) [
+    loop step:50000000 = 0 .. 50000000 [
         center = (u + d + l + r + f + b) >> 3;
         acc = acc + center;
         u = (d + 1) & 255;

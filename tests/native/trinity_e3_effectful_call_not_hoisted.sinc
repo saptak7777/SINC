@@ -4,7 +4,7 @@ extern fn mmap!();
 
 fn sum_arr!(arr:100@, n:100) [
     acc = 0;
-    loop (j:100 = 0 .. n) [
+    loop j:100 = 0 .. n [
         acc = acc + arr@[j];
     ]
     ret acc;
@@ -16,14 +16,12 @@ fn main!() [
     if (raw_p < 1) [
         ret 1;
     ]
-    raw [
-        arr:100@ = raw_p;
-    ]
-    loop (k:100 = 0 .. n) [
+        arr:100@ = raw_p~;
+    loop k:100 = 0 .. n [
         arr@[k] = 1;
     ]
     s = 0;
-    loop (i:100 = 0 .. n) [
+    loop i:100 = 0 .. n [
         arr@[i] = 5;
         s = sum_arr!(arr, n);
     ]

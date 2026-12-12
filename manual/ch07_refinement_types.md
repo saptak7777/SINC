@@ -16,16 +16,16 @@ fn get_item(idx:10) [
     ret idx;
 ]
 
-// 2. A loop whose counter is proven to stay within 0 .. 63
-loop (i:64 = 0 .. 64) [
-    // The compiler knows 'i' is always less than 64
+// 2. A loop whose counter is proven to stay within 0 .. 64
+loop i:64 = 0 .. 64 [
+    // The compiler knows 'i' is always in [0..64)
 ]
 
-// 3. A local memory buffer with a fixed capacity of 64 words
-buf:64 = arena_alloc_words!(arena, 64);
+// 3. A local memory handle with a fixed capacity of 64 words (forged via '~')
+buf:64@ = arena~;
 
-// 4. A function parameter receiving a bounded 64-word buffer
-fn process_buffer!(buf:64) [
+// 4. A function parameter receiving a bounded 64-word disjoint handle
+fn process_buffer(buf:64@) [
     ret buf@[0];
 ]
 ```
@@ -42,7 +42,7 @@ When you access a bounded buffer (`buf:N`), SINC validates your index **at compi
 
 ```sinc
 fn process!(arena) [
-    buf:64 = arena_alloc_words!(arena, 64);
+    buf:64@ = arena~;
 
     // OK: Constant index is within the 64-word capacity
     buf@[0]  = 42;
@@ -51,8 +51,8 @@ fn process!(arena) [
     // Error 15: Constant index is out of bounds!
     // buf@[64] = 999; 
 
-    // OK: Loop counter 'i' is proven to never exceed 64
-    loop (i:64 = 0 .. 64) [
+    // OK: Loop counter 'i' is proven to stay within [0..64)
+    loop i:64 = 0 .. 64 [
         buf@[i] = i * 2;
     ]
 
@@ -60,9 +60,12 @@ fn process!(arena) [
     idx = i;
     buf@[idx] = 42;
 
-    // Error 15: Compound arithmetic drops proven refinement
-    // buf@[i + 1] = 999; // Syntax error: arithmetic needs parentheses: buf@[(i + 1)]
-    // Even with parentheses, compound expressions drop proven refinement!
+    // OK: '+', '*', and '&' propagate exact [lo..hi) intervals directly inside @[...]!
+    // e.g. with br:4 and c:16, (br * 16 + c) has exact interval [0..64) -> valid!
+    // buf@[(i + 1) & 63] = 7;
+
+    // Error 15: Unbounded addition overflows [0..64) -> rejected without '~'
+    // buf@[i + 1] = 999;
 
     // Error 15: Negative constants are unrefined
     // neg = -1;
@@ -72,10 +75,10 @@ fn process!(arena) [
 ]
 ```
 
-### Indexing Rules for Bounded Buffers:
-1. **Clean Index Variables**: Arithmetic inside index brackets requires parentheses (`buf@[(i + 1)]`) because `@[...]` binds tighter than arithmetic operators. However, bounded buffers (`buf:N`) require an index whose range is statically proven by the compiler. Compute the index into a refined variable beforehand or use loop counters with proven bounds.
-2. **Bounds Propagate Across Assignments**: When you assign a bounded index to a new variable (`idx = i;`), the new variable inherits the bound and can be used to index safely.
-3. **Negative Indices are Prohibited**: Negative numbers cannot index refined buffers.
+### Indexing Rules for Bounded Handles (`buf:N@`):
+1. **Arbitrary Expressions & Exact `[lo..hi)` Intervals**: Index brackets accept full expressions (`buf@[br * 16 + c]`, `buf@1[i + 1]`) with no extra parentheses required. Addition (`+`), multiplication (`*`), and bitwise mask (`&`) propagate exact half-open `[lo..hi)` intervals into `emit_mem_op!`.
+2. **Bounds Propagate Across Assignments**: Assigning a bounded integer to a new local (`idx = i;`) copies its proven interval cleanly (whereas handles `:N@` require `~` to alias).
+3. **Negative or Over-Range Indices Require `~` (`has_raw = 1`)**: If the compiler cannot statically prove `0 <= idx < N`, compilation fails fast with **Error `15`** unless explicitly overridden via `buf@[idx~]`.
 
 If an index cannot be proven safe, compilation halts immediately with **Compile Error `15`**. Your code will not build until memory safety is guaranteed.
 
@@ -117,8 +120,8 @@ When you provide refinement bounds, SINC uses that knowledge to optimize your co
 
 Refinement Types are the third pillar of SINC's safety system:
 
-1. **`!` (Effects)**: Ensures pure mathematical functions never mutate memory or cause side effects.
-2. **`~` (Linearity & Borrowing)**: Ensures allocated memory is uniquely owned, safely borrowed, and never leaked.
+1. **`!` (Effects)**: Ensures pure functions never mutate memory, use `~`, or trigger side effects (while allowing safe reads of `:N@` handles).
+2. **`:N@` + `~` (Disjoint Handles & Escape Hatch)**: Guarantees `:N@` buffers are non-aliasing unless explicitly forged or overridden with `~` (`has_raw = 1`).
 3. **`:` (Refinement)**: Ensures memory buffers are never indexed out of bounds.
 
 By combining these three rules, SINC programs eliminate memory leaks, out-of-bounds errors, and unintended side effects at compile time, running directly at physical CPU speed.

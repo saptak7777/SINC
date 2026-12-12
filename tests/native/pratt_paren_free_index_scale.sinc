@@ -1,0 +1,28 @@
+// EXPECT: 42
+// Test: paren-free @[a + b], @[br * 2 + 1], @1[a + 1], and @1[br * 2 + 1] with Trinity interval bounds
+extern fn mmap!();
+
+fn probe_sum(arr:16@, bytes:32@, row:4, col:4, br:4) [
+    ret arr@[row + col] + arr@[br * 2 + 1] + bytes@1[br + 1] + bytes@1[br * 2 + 1];
+]
+
+fn main!() [
+    raw_p = mmap!(0, 4096, 3, 34, -1, 0);
+    if (raw_p < 1) [
+        ret 1;
+    ]
+    arr:16@ = raw_p~;
+    bytes:32@ = (raw_p + 256)~;
+
+    row = 1;
+    col = 2;
+    br  = 3;
+
+    arr@[row + col]     = 10;
+    arr@[br * 2 + 1]    = 20;
+    bytes@1[br + 1]     = 5;
+    bytes@1[br * 2 + 1] = 7;
+
+    ret probe_sum(arr~, bytes~, row, col, br);
+]
+

@@ -4,7 +4,7 @@ extern fn mmap!();
 
 fn fnv1a!(buf) [
     h = 14695981039346656037;
-    loop (i:64 = 0 .. 64) [
+    loop i:64 = 0 .. 64 [
         v = buf@[i];
         h = (h ^ v) * 1099511628211;
     ]
@@ -13,7 +13,7 @@ fn fnv1a!(buf) [
 
 fn main!() [
     buf = mmap!(0, 4096, 3, 34, -1, 0);
-    loop (i:64 = 0 .. 64) [
+    loop i:64 = 0 .. 64 [
         buf@[i] = i + 1;
     ]
     res = fnv1a!(buf);

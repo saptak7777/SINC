@@ -5,7 +5,7 @@ fn main() [
     b = 4;
     c = 8;
     sum = 0;
-    loop (i:5 = 0 .. 5) [
+    loop i:5 = 0 .. 5 [
         // Level 1: Invariant from outer scope
         t1 = a * b; // 24
         // Level 2: Invariant dependent on Level 1

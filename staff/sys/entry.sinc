@@ -27,18 +27,18 @@ fn staff_append_file!(path, trg_code_buf, len_ptr, scratch_buf) [
     cur = len_ptr@[0];
     dst = trg_code_buf + 64 + cur;
     src = scratch_buf + 64;
-    loop (i:10000000 = 0 .. f_len) [
-        dst@[i * 1] = src@[i * 1];
+    loop i:10000000 = 0 .. f_len [
+        dst@1[i] = src@1[i];
     ]
-    dst@[f_len * 1] = 241;
+    dst@1[f_len] = 241;
     len_ptr@[0] = cur + f_len + 1;
     ret 0;
 ]
 
 fn staff_str_gt!(s1, s2) [
-    loop (k:256 = 0 .. 256) [
-        c1 = s1@[k * 1];
-        c2 = s2@[k * 1];
+    loop k:256 = 0 .. 256 [
+        c1 = s1@1[k];
+        c2 = s2@1[k];
         if ((c1 != c2) | (c1 == 0)) [
             ret c1 > c2;
         ]
@@ -48,15 +48,15 @@ fn staff_str_gt!(s1, s2) [
 
 fn staff_stream_tray!(root_ptr, root_len, sub_word, sub_len, trg_code_buf, len_ptr, arena, is_sys, scratch_buf) [
     dir_path = arena_alloc_words!(arena, 40);
-    loop (k:32 = 0 .. root_len) [
-        dir_path@[k * 1] = root_ptr@[k * 1];
+    loop k:32 = 0 .. root_len [
+        dir_path@1[k] = root_ptr@1[k];
     ]
-    dir_path@[root_len * 1] = 47;
-    loop (k:8 = 0 .. sub_len) [
-        dir_path@[(root_len + 1 + k) * 1] = (sub_word >> (k * 8)) & 255;
+    dir_path@1[root_len] = 47;
+    loop k:8 = 0 .. sub_len [
+        dir_path@1[root_len + 1 + k] = (sub_word >> (k * 8)) & 255;
     ]
     dir_len = root_len + 1 + sub_len;
-    dir_path@[dir_len * 1] = 0;
+    dir_path@1[dir_len] = 0;
 
     fd = sys_open_read!(dir_path);
     if (fd < 0) [
@@ -64,7 +64,7 @@ fn staff_stream_tray!(root_ptr, root_len, sub_word, sub_len, trg_code_buf, len_p
     ]
     dir_buf = arena_alloc_words!(arena, 8704);
     nbytes = 0;
-    loop (gk:17 = 0 .. 17) [
+    loop gk:17 = 0 .. 17 [
         rb = sys_getdents!(fd, dir_buf + nbytes, 4096);
         if ((rb < 0) | ((nbytes + rb) > 65536)) [
             sys_exit!(5);
@@ -77,29 +77,29 @@ fn staff_stream_tray!(root_ptr, root_len, sub_word, sub_len, trg_code_buf, len_p
     ]
     sys_close!(fd);
 
-    dir_path@[dir_len * 1] = 47;
+    dir_path@1[dir_len] = 47;
     tray = arena_alloc_words!(arena, 128);
     count = 0;
     entry_ptr = 0;
     pos = 0;
 
-    loop (dk:2730 = 0 .. 2730) [
+    loop dk:2730 = 0 .. 2730 [
         if (pos < nbytes) [
-            reclen = dir_buf@[(pos + 16) * 1] | (dir_buf@[(pos + 17) * 1] << 8);
+            reclen = dir_buf@1[pos + 16] | (dir_buf@1[pos + 17] << 8);
             if ((reclen < 24) | ((pos + reclen) > nbytes)) [
                 sys_exit!(5);
             ]
             name_ptr = dir_buf + pos + 19;
             name_len = 0;
-            loop (nk:256 = 0 .. 256) [
-                if (name_ptr@[nk * 1] == 0) [
+            loop nk:256 = 0 .. 256 [
+                if (name_ptr@1[nk] == 0) [
                     name_len = nk;
                     nk = 256;
                 ]
             ]
             if (name_len > 4) [
-                if ((name_ptr@[(name_len - 4) * 1] == 46) & (name_ptr@[(name_len - 3) * 1] == 116) & (name_ptr@[(name_len - 2) * 1] == 114) & (name_ptr@[(name_len - 1) * 1] == 103)) [
-                    if ((is_sys == 1) & (name_len == 9) & (name_ptr@[0 * 1] == 101) & (name_ptr@[1 * 1] == 110) & (name_ptr@[2 * 1] == 116) & (name_ptr@[3 * 1] == 114) & (name_ptr@[4 * 1] == 121)) [
+                if ((name_ptr@1[name_len - 4] == 46) & (name_ptr@1[name_len - 3] == 116) & (name_ptr@1[name_len - 2] == 114) & (name_ptr@1[name_len - 1] == 103)) [
+                    if ((is_sys == 1) & (name_len == 9) & (name_ptr@1[0] == 101) & (name_ptr@1[1] == 110) & (name_ptr@1[2] == 116) & (name_ptr@1[3] == 114) & (name_ptr@1[4] == 121)) [
                         entry_ptr = name_ptr;
                     ] else [
                         if (count > 126) [
@@ -118,8 +118,8 @@ fn staff_stream_tray!(root_ptr, root_len, sub_word, sub_len, trg_code_buf, len_p
         sys_exit!(5);
     ]
 
-    loop (i:128 = 0 .. count) [
-        loop (j:128 = (i + 1) .. count) [
+    loop i:128 = 0 .. count [
+        loop j:128 = (i + 1) .. count [
             si = tray@[i];
             sj = tray@[j];
             if (staff_str_gt!(si, sj) != 0) [
@@ -134,11 +134,11 @@ fn staff_stream_tray!(root_ptr, root_len, sub_word, sub_len, trg_code_buf, len_p
         count = count + 1;
     ]
 
-    loop (s_idx:128 = 0 .. count) [
+    loop s_idx:128 = 0 .. count [
         item = tray@[s_idx];
-        loop (k:256 = 0 .. 256) [
-            ch = item@[k * 1];
-            dir_path@[(dir_len + 1 + k) * 1] = ch;
+        loop k:256 = 0 .. 256 [
+            ch = item@1[k];
+            dir_path@1[dir_len + 1 + k] = ch;
             if (ch == 0) [
                 k = 256;
             ]
@@ -182,8 +182,8 @@ fn main!(argc, argv_ptr) [
         sys_exit!(20);
     ]
     m_pad_ptr = m_buf + 64 + m_payload_len;
-    loop (pad:8 = 0 .. 8) [
-        m_pad_ptr@[pad * 1] = 0;
+    loop pad:8 = 0 .. 8 [
+        m_pad_ptr@1[pad] = 0;
     ]
 
     sym_table = arena_alloc_words!(arena, 16384);
@@ -205,7 +205,7 @@ fn main!(argc, argv_ptr) [
     len_ptr = arena_alloc_words!(arena, 1);
     len_ptr@[0] = 0;
 
-    loop (step:2000 = 0 .. 2000) [
+    loop step:2000 = 0 .. 2000 [
         lexer_next_token!(lex_state, sym_table, 4096, sym_count, tok);
         tt = tok.TOK_TYPE;
         tv = tok.TOK_VAL;
@@ -231,13 +231,13 @@ fn main!(argc, argv_ptr) [
             if ((is_deps != 0) | (is_driver != 0)) [
                 lexer_next_token!(lex_state, sym_table, 4096, sym_count, tok);
                 if (tok.TOK_TYPE == 246) [
-                    loop (dk:1000 = 0 .. 1000) [
+                    loop dk:1000 = 0 .. 1000 [
                         lexer_next_token!(lex_state, sym_table, 4096, sym_count, tok);
                         if ((tok.TOK_TYPE == 247) | (tok.TOK_TYPE == 0)) [
                             dk = 1000;
                         ] else [
                             dep_ptr = lex_state.LEX_TMP_PTR;
-                            loop (sk:100 = 0 .. 100) [
+                            loop sk:100 = 0 .. 100 [
                                 if (tok.TOK_TYPE == 250) [
                                     sk = 100;
                                 ] else [
@@ -248,10 +248,10 @@ fn main!(argc, argv_ptr) [
                             dep_len = cur_pos - (dep_ptr - (m_buf + 64));
                             is_own = 0;
                             if (root_len > 0) [
-                                if (dep_ptr@[root_len * 1] == 115) [
+                                if (dep_ptr@1[root_len] == 115) [
                                     is_own = 1;
-                                    loop (rk:32 = 0 .. root_len) [
-                                        if (dep_ptr@[rk * 1] != root_ptr@[rk * 1]) [
+                                    loop rk:32 = 0 .. root_len [
+                                        if (dep_ptr@1[rk] != root_ptr@1[rk]) [
                                             is_own = 0;
                                         ]
                                     ]
@@ -289,12 +289,12 @@ fn main!(argc, argv_ptr) [
     total_len = len_ptr@[0];
     w0_hdr = total_len | (1 << 32) | (84 << 56);
     trg_code_buf@[0] = w0_hdr;
-    loop (hk:8 = 1 .. 8) [
+    loop hk:8 = 1 .. 8 [
         trg_code_buf@[hk] = 0;
     ]
     pad_ptr = trg_code_buf + 64 + total_len;
-    loop (pad:8 = 0 .. 8) [
-        pad_ptr@[pad * 1] = 0;
+    loop pad:8 = 0 .. 8 [
+        pad_ptr@1[pad] = 0;
     ]
 
     out_payload = compile_core!(trg_code_buf, 64 + total_len + 8, arena);

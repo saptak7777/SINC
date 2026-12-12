@@ -27,7 +27,7 @@ fn alloc_event!(v, pref_phys, start, end, loc_map, phys_active_until, func, is_v
                 ret 0;
             ]
         ]
-        loop (slot = 0 .. limit) [
+        loop slot = 0 .. limit [
             phys = 18 + slot;
             if (is_vec != 1) [
                 phys = (ALLOC_POOL_VAL >> (slot * 4)) & 15;
@@ -48,11 +48,11 @@ fn alloc_event!(v, pref_phys, start, end, loc_map, phys_active_until, func, is_v
 ]
 
 fn run_allocation_pass!(param_cnt, tape_len, max_reg, start, end, loc_map, phys_active_until, func, tape_ptr, is_vec) [
-    loop (p:64 = 0 .. 64) [
+    loop p:64 = 0 .. 64 [
         phys_active_until@[p] = 0;
     ]
 
-    loop (param_idx:100 = 0 .. param_cnt) [
+    loop param_idx:100 = 0 .. param_cnt [
         st = start@[param_idx];
         en = end@[param_idx];
         if ((param_idx < 10) & ((en >> 32) == (st >> 32))) [
@@ -65,7 +65,7 @@ fn run_allocation_pass!(param_cnt, tape_len, max_reg, start, end, loc_map, phys_
         ]
     ]
 
-    loop (time:10000000 = 0 .. tape_len) [
+    loop time:10000000 = 0 .. tape_len [
         w0 = tape_ptr@[(time * 4)];
         w1 = tape_ptr@[(time * 4 + 1)];
         opcode_t = w0 & 255;
@@ -115,7 +115,7 @@ fn allocate_registers!(arena, func) [
     start       = arena_alloc_words!(arena, max_reg + 1);
     end         = arena_alloc_words!(arena, max_reg + 1);
     is_vec      = arena_alloc_words!(arena, max_reg + 1);
-    loop (i:10000000 = 0 .. max_reg + 1) [
+    loop i:10000000 = 0 .. max_reg + 1 [
         start@[i] = ALLOC_NONE;
         if (i < param_cnt) [
             start@[i] = 0;
@@ -128,7 +128,7 @@ fn allocate_registers!(arena, func) [
     func@[14] = 0;
 
     call_count = 0;
-    loop (idx_liveness:10000000 = 0 .. tape_len) [
+    loop idx_liveness:10000000 = 0 .. tape_len [
         offset = idx_liveness * 4;
         w0 = tape_ptr@[offset];
         w1 = tape_ptr@[(offset + 1)];
@@ -183,7 +183,7 @@ fn allocate_registers!(arena, func) [
                 word_idx = w2 * 3;
                 argc     = call_table@[(word_idx + 1)] & 4294967295;
                 args_ptr = call_table@[(word_idx + 2)];
-                loop (arg_idx:100 = 0 .. argc) [
+                loop arg_idx:100 = 0 .. argc [
                     arg_reg = args_ptr@[arg_idx];
                     if (arg_reg != 4294967295) [
                         end@[arg_reg] = packed_end;
@@ -191,29 +191,14 @@ fn allocate_registers!(arena, func) [
                 ]
             ]
 
-            if ((opcode == 10) | (opcode == 11)) [
-                target = 4294967295;
-                if ((opcode == 10) & (imm < idx_liveness)) [
-                    target = imm;
-                ]
-                if (opcode == 11) [
-                    then_tgt = imm & 4294967295;
-                    else_tgt = imm >> 32;
-                    if (then_tgt < idx_liveness) [
-                        target = then_tgt;
-                    ]
-                    if (else_tgt < target) [
-                        target = else_tgt;
-                    ]
-                ]
-                if (target < idx_liveness) [
-                    loop (v_loop:1000000 = 0 .. (max_reg + 1)) [
-                        st = start@[v_loop];
-                        if (st != ALLOC_NONE) [
-                            if ((st & 4294967295) < target) [
-                                if (target < (end@[v_loop] & 4294967295) + 1) [
-                                    end@[v_loop] = packed_end;
-                                ]
+            if ((opcode == 11) & ((imm & 4294967295) < idx_liveness)) [
+                target = imm & 4294967295;
+                loop v_loop:1000000 = 0 .. (max_reg + 1) [
+                    st = start@[v_loop];
+                    if (st != ALLOC_NONE) [
+                        if ((st & 4294967295) < target) [
+                            if (target < (end@[v_loop] & 4294967295) + 1) [
+                                end@[v_loop] = packed_end;
                             ]
                         ]
                     ]

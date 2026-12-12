@@ -6,15 +6,15 @@ fn divide3(a, b, c) [
 
 fn main() [
     x = 0;
-    loop (i = 0 .. 100) [
+    loop i = 0 .. 100 [
         x = x + 1;
     ]
     y = 0;
-    loop (j = 0 .. 2) [
+    loop j = 0 .. 2 [
         y = y + 1;
     ]
     z = 0;
-    loop (k = 0 .. 10) [
+    loop k = 0 .. 10 [
         z = z + 1;
     ]
     ret divide3(x, y, z);

@@ -16,7 +16,7 @@ fn sym_init!(arena, capacity) [
     ]
 
     // Set the hash of every slot to 0
-    loop (i:10000000 = 0 .. capacity) [
+    loop i:10000000 = 0 .. capacity [
         slot_word = i * 4;
         table@[slot_word] = 0;
     ]
@@ -36,7 +36,7 @@ fn sym_intern!(table, capacity, slice, hash, count) [
     idx = hash & (capacity - 1);
 
     // 3. Probing Loop
-    loop (step:10000000 = 0 .. capacity) [
+    loop step:10000000 = 0 .. capacity [
         slot_offset = idx * 32;
         slot_ptr = table + slot_offset;
         slot_hash = slot_ptr.SYM_HASH;

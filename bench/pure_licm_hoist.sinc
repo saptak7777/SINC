@@ -6,7 +6,7 @@ fn pure_transform(c) [
 fn bench_pure_licm() [
     sum = 0;
     k = 42;
-    loop (i:50000000 = 0 .. 50000000) [
+    loop i:50000000 = 0 .. 50000000 [
         invariant_val = pure_transform(k);
         dynamic_val = pure_transform(i & 255);
         sum = sum + invariant_val + dynamic_val;

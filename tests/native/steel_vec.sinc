@@ -49,7 +49,7 @@ fn vec_push!(arena, vec, value) [
     if (!(len < cap)) [
         new_cap = cap * 2;
         new_data = arena_alloc_words!(arena, new_cap);
-        loop (i:10000000 = 0 .. len) [
+        loop i:10000000 = 0 .. len [
             new_data@[i] = data@[i];
         ]
         vec.VEC_DATA = new_data;
@@ -72,8 +72,8 @@ fn vec_pop!(vec) [
     ret data@[new_len];
 ]
 
-fn arena_init!(mem~, size) [
-    arena = mem~;
+fn arena_init!(mem, size) [
+    arena = mem;
     arena@[0] = arena + 24;
     arena@[1] = arena + 24;
     arena@[2] = arena + size;
@@ -94,12 +94,12 @@ fn arena_alloc_words!(arena, count) [
 ]
 
 fn main!() [
-    mem~ = mmap!(0, 65536, 3, 34, -1, 0);
-    arena = arena_init!(mem~, 65536);
+    mem = mmap!(0, 65536, 3, 34, -1, 0);
+    arena = arena_init!(mem, 65536);
     
     // Start with small capacity 8, push 20 items to trigger dynamic resizing
     v = vec_new!(arena, 8);
-    loop (i:100 = 0 .. 20) [
+    loop i:100 = 0 .. 20 [
         vec_push!(arena, v, i * 5);
     ]
     

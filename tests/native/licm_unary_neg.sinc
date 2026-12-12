@@ -3,7 +3,7 @@
 // Test: Phase 5 LICM -- Unary negation hoisting from loop
 fn helper(x) [
     sum = 0;
-    loop (i:5 = 0 .. 1) [
+    loop i:5 = 0 .. 1 [
         sum = sum + x;
     ]
     ret sum;
@@ -12,7 +12,7 @@ fn helper(x) [
 fn main() [
     x = helper(8);
     sum = 0;
-    loop (i:5 = 0 .. 5) [
+    loop i:5 = 0 .. 5 [
         inv = -x;
         sum = sum + inv;
     ]

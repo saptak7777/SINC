@@ -1,9 +1,9 @@
 // COMPILE_ERROR: 8
-// Test L1b: Overwriting a live linear handle inside a conditional branch is rejected
+// Test L1b: Local handle declared inside an if branch must not leak out of scope
 extern fn mmap!();
 
 fn get_cond(x) [
-    if (x > 100) [
+    if x > 100 [
         ret 1;
     ]
     ret 0;
@@ -11,16 +11,13 @@ fn get_cond(x) [
 
 fn main!() [
     raw_p = mmap!(0, 4096, 3, 34, -1, 0);
-    if (raw_p < 1) [
+    if raw_p < 1 [
         ret 1;
     ]
-    raw [
-        buf:8@ = raw_p;
-    ]
     c = get_cond(1);
-    if (c != 0) [
-        buf = 3;
+    if c != 0 [
+        tmp:8@ = raw_p~;
+        tmp@[0] = 7;
     ]
-    p1 = buf~;
-    ret p1@[0];
+    ret tmp@[0];
 ]

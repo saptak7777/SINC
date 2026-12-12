@@ -1,121 +1,97 @@
 # Appendix C: Diagnostics & Exit Codes
 
-Because SINC is a bare-metal, self-hosted compiler designed for extreme compilation speed (~1,000,000 LOC/s), it does not construct heavy diagnostic AST graphs or format verbose multi-line template stack traces. 
+SINC follows a **fail-fast architecture**: on any syntactic, purity, alias, bounds, or capacity violation, compilation halts immediately via `sys_exit!(code)`.
 
-Instead, the compiler follows a **fail-fast architecture**: upon encountering an unrecoverable syntactic, semantic, or safety constraint violation, the compiler halts immediately by returning a distinct non-zero integer exit code to the shell via `sys_exit!(code)`.
-
-You can inspect the compiler's diagnostic exit code immediately in your terminal:
 ```bash
-./bin/sinc.elf main.sinc main.safe
+./bin/sinc main.sinc main.safe
 echo $?
 ```
 
 ---
 
-## Compiler Exit Code Reference Table
+## Compiler Exit Code Reference Table (Verified Against `sinc/`)
 
-| Exit Code | Diagnostic Category | Meaning / Constraint Violated | Triggering Subsystem |
+| Exit Code | Diagnostic Category | Meaning / Constraint Violated | Triggering Source |
 | :---: | :--- | :--- | :--- |
-| **`1`** | **Syntax / Arity Error** | Unexpected token, missing identifier, or function call arity mismatch. | `sinc/sys/parser.sinc` |
-| **`2`** | **Parameter Syntax** | Malformed parameter list or expected parameter identifier. | `sinc/sys/parser.sinc` |
-| **`3`** | **Unconsumed Linear Binding** | A linear variable was defined but not consumed before leaving scope. | `sinc/pure/parser_bindings.sinc` |
-| **`4`** | **Linear Branch Divergence** | A linear variable was consumed in one branch (`then`) but not in the other (`else`). | `sinc/pure/parser_bindings.sinc` |
-| **`5`** | **Purity Violation / Missing `;`** | Calling an impure function (`!`) from a pure scope, or missing statement semicolon. | `sinc/pure/parser_pratt.sinc` |
-| **`6`** | **Invalid Top-Level Item** | Top-level item other than `fn`, `extern`, or `const`. | `sinc/sys/parser.sinc` |
-| **`7`** | **Expression Syntax** | Operator precedence parsing failure, unbalanced parentheses, or misplaced operator. | `sinc/pure/parser_pratt.sinc` |
-| **`8`** | **Use-After-Move / Unbound Read** | Attempting to read/move a consumed linear variable, or reading an unbound/forward identifier. | `sinc/pure/parser_bindings.sinc` |
-| **`10`** | **No Functions Defined** | Input program contains zero function definitions (`func_count < 1`). | `sinc/sys/entry.sinc` |
-| **`11`** | **Function Table Overflow** | Program exceeds maximum of 1,024 function definitions (`func_count > 1024`). | `sinc/sys/entry.sinc` |
-| **`12`** | **Code Buffer Overflow** | Compiled machine code exceeds 40 MB buffer ceiling (`code_len > 40000000`). | `sinc/sys/entry.sinc` |
-| **`14`** | **Pure Memory Store** | Attempting to mutate memory (`@[...] = val`) inside a pure function. | `sinc/sys/parser.sinc` |
-| **`15`** | **Out-of-Bounds Index** | Buffer index statically proven to exceed declared refinement bound (`idx >= bound`). | `sinc/pure/parser_pratt.sinc` |
-| **`16`** | **Invalid Shift** | Bitwise shift amount $\ge 64$ detected during constant propagation. | `sinc/pure/simplify.sinc` |
-| **`17`** | **Unbounded Loop Range** | Loop iteration range statically exceeds the loop's declared `:Bound`. | `sinc/sys/parser.sinc` |
-| **`96`** | **Virtual Register Overflow** | A function exceeds 65,534 virtual registers (`val_id_counter > 65534`). | `sinc/sys/parser.sinc` |
-| **`97`** | **Instruction Tape Overflow** | A function exceeds 65,534 IR instructions (`final_count > 65534`). | `sinc/sys/parser.sinc` |
-| **`98`** | **Arena / Table Overflow** | Function descriptor table or call argument arena capacity exhausted. | `sinc/sys/parser.sinc`, `sinc/pure/parser_pratt.sinc` |
-| **`99`** | **Out of Memory** | Descriptor arena allocation returned 0 (OOM ceiling reached). | `sinc/sys/parser.sinc` |
+| **`1`** | **Const Syntax / Div-by-Zero** | Missing identifier after `const`, or constant division by `0`. | `sinc/sys/parser.sinc`, `sinc/pure/simplify.sinc` |
+| **`2`** | **Decl Syntax Error** | Invalid `const`/`extern` token or missing `=` / `)` syntax. | `sinc/sys/parser.sinc` |
+| **`3`** | **Block / Brace Error** | Missing closing `]` in block, or missing `;` after `const`/`extern`. | `sinc/sys/parser.sinc` |
+| **`4`** | **Parameter / Const Value** | Malformed function parameter list (`)` / identifier missing) or missing const `;`. | `sinc/sys/parser.sinc` |
+| **`5`** | **Purity Violation / Missing `ret` / `;`** | Pure `fn` calling `!` (or unknown) fn, `!` on `extern`, missing `;`, or function missing `ret`. | `sinc/pure/parser_pratt.sinc`, `sinc/sys/parser.sinc` |
+| **`6`** | **Redefinition / Arity Mismatch** | Duplicate function definition or call argument count mismatch. | `sinc/sys/parser.sinc`, `sinc/pure/parser_pratt.sinc` |
+| **`7`** | **Expression / Statement Syntax** | Unexpected token in expression, invalid assignment LHS, `@scale` missing `[`, or missing lens `const`. | `sinc/sys/parser.sinc`, `sinc/pure/parser_pratt.sinc` |
+| **`8`** | **Handle Aliasing / Unbound Read** | Silent `:N@` alias (`b = a`, `b:N@ = a`, `f!(a, a)` without `~`) or reading undefined/out-of-scope variable. | `sinc/sys/parser.sinc`, `sinc/pure/parser_pratt.sinc`, `sinc/pure/parser_bindings.sinc` |
+| **`10`** | **No Functions Defined** | Input program defines zero functions (`func_count < 1`). | `sinc/sys/entry.sinc` |
+| **`11`** | **Function Table Overflow** | Program exceeds `1,024` function definitions. | `sinc/sys/entry.sinc` |
+| **`12`** | **Code Buffer Overflow** | Compiled machine code exceeds `40 MB` ceiling (`code_len > 40000000`). | `sinc/sys/entry.sinc` |
+| **`14`** | **Pure Memory / `~` Violation** | Pure `fn` writing memory (`@[...] = val`), dereferencing raw pointer, or using `~`. | `sinc/pure/parser_pratt.sinc`, `sinc/sys/parser.sinc` |
+| **`15`** | **Bounds / Handle Type Mismatch** | Out-of-bounds index/offset on `:N@`, capacity shrink/forging `:N@` without `~`, or forward-decl bound mismatch. | `sinc/pure/parser_pratt.sinc`, `sinc/sys/parser.sinc` |
+| **`16`** | **Invalid Shift** | Shift amount $\ge 64$ detected during constant propagation. | `sinc/pure/simplify.sinc` |
+| **`17`** | **Loop Bound Exceeded** | Loop iteration range exceeds the loop's declared `:N` upper bound. | `sinc/sys/parser.sinc` |
+| **`20`** | **TRG Container Rejection** | Direct `sinc.elf` / `staff.elf` rejected invalid/non-TRG input (`Magic != 'T'`, bad flags, or script `!= 1`). | `sinc/sys/entry.sinc` |
+| **`21`** | **TRG Encode Byte Error** | `bin/trg_encode` encountered unsupported source byte outside TRG alphabet. | `tools/trg_encode` |
+| **`95`–`99`** | **Compiler Capacity Limits** | Allocator pool (`95`), vreg limit `>65534` (`96`), tape limit `>65534` (`97`), call/table cap (`98`), arena OOM (`99`). | `allocator.sinc`, `parser.sinc`, `parser_pratt.sinc` |
 
-> *(Note: Orchestrator and tool exit codes: `staff` returns 1 for missing arguments, 2 for file open/read failure, 3 for missing artifact declaration, 4 for target open-write failure, and 5 for internal triad dependency or tray capacity overflow (>127 discovered files). `packager_bin` returns 1 for missing arguments, 2 for bad `.safe` header, 3 for open-write failure, 4 for mmap failure, 5 for write failure, and 6 for short read).*
+*(Note: `staff` returns `1` missing args, `2` file open/read fail, `3` missing artifact, `4` output fail, `5` duplicate/missing dep or tray overflow `>127` files. `packager_bin` returns `1` missing args, `2` bad `.safe`, `3` write open fail, `4` mmap fail, `5` write fail, `6` short read.)*
 
 ---
 
-## Detailed Error Patterns & Fixes
+## Common Error Patterns & Fixes
 
-### Error 3 & 4: Linear Ownership Violations
-In SINC, every variable is linear by default. If a linear value is not consumed, or if branches diverge, compilation halts:
-
-```sinc
-// FAILS with Exit Code 4 (Branch Divergence):
-fn handle_packet!(p, flag) [
-    if (flag > 0) [
-        consume_packet!(p); // p consumed here
-    ] else [
-        // Error: p was NOT consumed in the else branch!
-    ]
-    ret 0;
-]
-
-// FIX: Ensure both branches consume p, or borrow with ~:
-fn handle_packet!(p, flag) [
-    if (flag > 0) [
-        consume_packet!(p);
-    ] else [
-        drop_packet!(p);
-    ]
-    ret 0;
-]
-```
-
-### Error 5: Purity Violations
-Pure functions (`fn`) are mathematically isolated from memory mutation and I/O:
-
+### Error `5`: Purity Violations
 ```sinc
 // FAILS with Exit Code 5:
 fn compute(data) [
-    sys_write!(1, data, 8); // Error: calling impure 'sys_write!' from pure function
-    ret data;
+    sys_write!(1, data, 8); // Error 5: pure fn cannot call '!' function
+    ret 0;
 ]
 
-// FIX: Declare the function as impure with '!':
+// FIX: Mark function impure with '!':
 fn compute!(data) [
     sys_write!(1, data, 8);
-    ret data;
+    ret 0;
 ]
 ```
 
-### Error 8: Use-After-Move
-Reading a linear resource after passing it moves ownership:
-
+### Error `8`: Handle Aliasing (`b = a` or `f!(a, a)`)
 ```sinc
 // FAILS with Exit Code 8:
-fn main!() [
-    buf:64 = arena_alloc_words!(arena, 64);
-    process_buf!(buf);
-    val = buf@[0]; // Error: buf was already moved into process_buf!
-    ret val;
+fn bad_alias!(arena) [
+    buf:64@ = arena~;
+    alias = buf;        // Error 8: unannotated :N@ alias
+    ret alias@[0];
 ]
 
-// FIX: Borrow the buffer using trailing tilde '~':
-fn main!() [
-    buf:64 = arena_alloc_words!(arena, 64);
-    process_buf!(buf~); // Borrows buf without consuming ownership
-    val = buf@[0];      // OK: buf is still active
-    ret val;
+// FIX: Keep handles disjoint, or explicitly opt in with '~' (sets has_raw = 1):
+fn explicit_alias!(arena) [
+    buf:64@ = arena~;
+    alias = buf~;       // OK: explicit override
+    ret alias@[0];
 ]
 ```
 
-### Error 15: Compile-Time Bounds Failure
-Refinement types prove bounds statically:
-
+### Error `14`: Pure `~` or Raw Pointer Access
 ```sinc
-// FAILS with Exit Code 15:
-fn get_entry(index:100, buf) [
-    ret buf@[index]; // Error: buf size is unproven, or index > bound
+// FAILS with Exit Code 14:
+fn bad_pure(ptr) [
+    ret ptr@;           // Error 14: raw unbounded dereference inside pure fn
 ]
 
-// FIX: Ensure buffer has a matching refinement proof:
-fn get_entry(index:64, buf:64) [
-    ret buf@[index]; // Proven safe: 0 runtime bounds checks needed!
+// FIX: Use a bounded ':N@' handle for safe pure reads, or mark '!':
+fn safe_read(buf:64@, idx:64) [
+    ret buf@[idx];      // OK: pure function reading bounded handle
+]
+```
+
+### Error `15`: Compile-Time Bounds / Handle Mismatch
+```sinc
+// FAILS with Exit Code 15:
+fn get_entry(index:100, buf:64@) [
+    ret buf@[index];    // Error 15: [0..100) exceeds :64@ capacity
+]
+
+// FIX: Align index bound with handle capacity:
+fn get_entry(index:64, buf:64@) [
+    ret buf@[index];    // Proven safe: 0 runtime checks needed
 ]
 ```

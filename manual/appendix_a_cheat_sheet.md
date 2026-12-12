@@ -1,62 +1,59 @@
 # Appendix A: SINC Cheat Sheet
 
-This cheat sheet serves as a quick reference for the SINC syntax, sigils, and compiler constraints. If you ever find yourself scratching your head wondering why a variable suffix is refusing to compile, this is the place to check.
+Quick reference for SINC `v0.0.3` syntax, sigils, flags, and STAFF workspace conventions.
 
 ---
 
 ## The Sigils Table
 
-The suffixes !, ~, and :N are parsed directly into the identifier token, while @ is a separate postfix token (T_AT).
+`!`, `:N`, and `:N@` pack directly into identifier token flags in [lexer.sinc](file:///home/saptak/Projects/SINC/sinc/data/lexer.sinc), while `@` (`126`), `~` (`124`), and `.` (`253`) are parsed as postfix operators in [parser_pratt.sinc](file:///home/saptak/Projects/SINC/sinc/pure/parser_pratt.sinc).
 
-| Sigil / Suffix / Prefix | Example Usage | Type / Hardware Flag | Description |
+| Sigil / Syntax | Example Usage | Compiler Representation | Description |
 | :--- | :--- | :--- | :--- |
-| **`!`** (Suffix) | `fn print!(msg)` | Impure (clears `FLAG_PURE`) | Marks a function as impure or side-effectful. Impure functions cannot be called from pure functions. |
-| **`~`** (Suffix) | `read(packet~)` | Explicit Borrow (clears `FLAG_LINEAR`) | Explicitly borrows a linear variable for non-consuming reads. Default usage without `~` is a Move. |
-| **`@`** (Suffix) | `buffer@`, `ptr@[i * 8]` | Deref Token (`T_AT`) | Treats the value as a memory pointer. Allows zero-overhead indexing and base-displacement offset lookups. |
-| **`:`** (Infix) | `index:15`, `buf:64` | Refinement Bounds | Attaches a compile-time range constraint of `[0, Bound]` to an integer variable or buffer. |
+| **`!`** (Ident Suffix) | `fn print!(msg)` | Clears `FLAG_PURE` (`bit 1`) | Marks a function as impure (allowed to write memory, call `!` / `extern` functions, or use `~`). |
+| **`~`** (Postfix Op) | `a:64@ = arena~;`, `arr@[i~]` | Stamps `has_raw = 1` (`ctx@[7] \| 256`) | Explicit unsafe escape (`!` functions only): forges `:N@` handles, authorizes handle aliasing, or skips static bounds checks. |
+| **`@`** (Postfix / Handle) | `p@`, `p@[i + 1]`, `p@1[i]`, `p:64@` | `T_AT` (`126`) / `FLAG_HANDLE` (`bit 2`) | Postfix word/scaled dereference (`@` scale `8`, `@1/@2/@4` scale) or `:N@` disjoint capacity handle annotation. |
+| **`:`** (Ident Bound) | `idx:16`, `buf:64@` | Packed bound (`bits 32..63`) | Attaches half-open `[0..N)` interval refinement (`idx:16`) or handle capacity (`buf:64@`). |
 
-*(Note: Loop vectorization into 8-lane 512-bit AVX-512 instructions is automatic via the middle-end `vectorizer.sinc` pass on bounded linear loops; no explicit sigil is needed).*
+*(Loop vectorization into 8-lane 512-bit AVX-512 ZMM instructions is automatic in `vectorizer.sinc` on bounded loops; no explicit vector sigil is used.)*
 
 ---
 
-## Single Source of Truth (SSOT) Flag Packing
+## Single Source of Truth (SSOT) Token Flag Packing (`TOK_FLAGS`)
 
-When the lexer processes an identifier, it packs all type and semantic flags into a single 64-bit word (`TOK_FLAGS`). This allows SINC to run single-pass compilation without abstract syntax trees:
+When [lexer.sinc](file:///home/saptak/Projects/SINC/sinc/data/lexer.sinc) reads an identifier, it packs flags and bounds into `TOK_FLAGS`:
 
+```text
+  Bits 63..32                               Bits 31..3     Bit 2        Bit 1     Bit 0
++-----------------------------------------+--------------+------------+---------+---------+
+|             REFINEMENT BOUND            |   (Unused)   | FLAG_HANDLE|  PURE   | (Unused)|
++-----------------------------------------+--------------+------------+---------+---------+
 ```
-  Bits 63..32                               Bits 31..2       Bit 1     Bit 0
-+-----------------------------------------+----------------+---------+---------+
-|             REFINEMENT BOUND            |    (Unused)    |  PURE   | LINEAR  |
-+-----------------------------------------+----------------+---------+---------+
-```
 
-*   **`LINEAR` (`1 << 0`)**: Enforced linear usage. By default, every variable is linear; trailing `~` clears this bit for explicit borrowing.
-*   **`PURE` (`1 << 1`)**: Set by default. Cleared if the function name ends with `!`.
-*   **`BOUND` (Bits 32–63)**: Stores the parsed integer limit when an identifier has an attached refinement bound (`:Bound`).
+* **`FLAG_PURE` (`1 << 1`)**: Set by default; cleared if identifier ends with `!`.
+* **`FLAG_HANDLE` (`1 << 2`)**: Set when `:N` is followed immediately by `@` (e.g. `buf:64@`).
+* **`BOUND` (Bits `32..63`)**: Integer limit `N` from `:N` or `:N@`.
 
 ---
 
 ## Refinement Constraints
 
-Refinement constraints enforce bounds safety at compile time. By attaching `:Bound` to an identifier, you restrict its value range:
+Refinement constraints prove index bounds statically via half-open `[lo..hi)` intervals:
 
 ```sinc
-fn process(index:15, buf:16) [
-    // buf has size 16 (0..15).
-    // The compiler knows index is [0, 15].
-    // This load requires ZERO runtime bounds checks!
-    val = buf@[index];
-    ret val;
+fn process(index:16, buf:16@) [
+    // buf has capacity 16 (indices 0..15).
+    // index has interval [0..16), proven < 16 at compile time.
+    ret buf@[index]; // ZERO runtime bounds checks!
 ]
 ```
 
-### Compiler Rules for Refinement Ranges:
-1.  **Constants**: Non-negative integer literals create an exact refined range `[k, k]`. Negative numbers cannot index refined buffers.
-2.  **Refined Params**: Parameter `x:10` is refined to `[0, 10]`.
-3.  **Loop Indices**: A loop over `i = 0 .. limit` refines the index `i` to `[0, limit)`.
-4.  **Refinement Copying**: Assigning `x = i;` preserves and propagates the refinement bound to `x`.
-5.  **Clean Indices Only**: Compound arithmetic expressions (`buf@[i + 1]`) are rejected; compute the index variable beforehand.
-6.  **Out-of-Bounds Rejection**: If an index cannot be proven within buffer bounds at compile time, compilation halts with Error 15.
+### Compiler Rules for `[lo..hi)` Intervals:
+1. **Non-Negative Constants**: Integer literals `0 <= k < 268435455` carry exact singleton `[k..k+1)`. Negative literals carry unrefined `0`.
+2. **Refined Params**: `x:N` carries `[0..N)`; `buf:N@` carries capacity `N` with `META_HANDLE`.
+3. **Loop Indices**: `loop i = start .. end` refines `i` inside the body to `[start..end)` (or `[0..N)` when capped with `loop i:N = ...`), freezing both `start` and `end` on loop entry.
+4. **Interval Arithmetic**: `+`, `*`, and `&` propagate exact half-open `[lo..hi)` ranges directly inside `@[...]`.
+5. **Out-of-Bounds / Unproven Rejection**: Unproven or out-of-bounds access on `:N@` fails fast with Exit `15` unless explicitly overridden via `~` in a `!` function.
 
 ---
 
@@ -65,9 +62,9 @@ fn process(index:15, buf:16) [
 ### The Universal Triad Layout
 ```text
 project/
-├── build.staff         # Zero-config manifest
-├── data/               # Constants, lenses, offsets (pure data, 0 logic)
-├── pure/               # Pure functions (fn), algorithms (0 side-effects)
+├── build.staff         # Project manifest
+├── data/               # Constants, lenses, data structures
+├── pure/               # Pure / read-only functions (fn)
 └── sys/                # Impure effects (fn ...!), entry.sinc (fn main!())
 ```
 
@@ -82,9 +79,5 @@ deps [
 ```
 
 ### STAFF CLI Workflow
-* `./bin/staff <manifest.staff> [output.safe]` — Compiles manifest sources directly into a standalone `.safe` machine code payload in memory.
-* `./bin/packager_bin <output.safe> <output.elf>` — Packages the `.safe` payload into a zero-dependency Linux ELF executable.
-
-
-
-
+* `./bin/staff <manifest.staff> <output.safe>` — Compiles manifest sources directly into a standalone `.safe` machine code payload.
+* `./bin/packager_bin <output.safe> <output.elf>` — Packages `.safe` into a zero-dependency Linux ELF executable.

@@ -4,7 +4,7 @@ fn main() [
     a = 10;
     b = 20;
     sum = 0;
-    loop (i:5 = 0 .. 5) [
+    loop i:5 = 0 .. 5 [
         // Spine invariant (always executed if loop runs): MUST hoist!
         spine_inv = a * 2 + b;
         

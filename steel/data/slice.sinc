@@ -34,9 +34,9 @@ fn slice_eq!(a, b) [
     ]
 
     // 3. Slow Path: Byte comparison via bounded loop
-    loop (idx:10000000 = 0 .. len_a) [
-        ca = ptr_a@[idx * 1];
-        cb = ptr_b@[idx * 1];
+    loop idx:10000000 = 0 .. len_a [
+        ca = ptr_a@1[idx];
+        cb = ptr_b@1[idx];
         if (ca != cb) [
             ret 0;
         ]

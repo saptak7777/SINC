@@ -23,8 +23,8 @@ fn main!(argc, argv_ptr) [
         sys_exit!(2);
     ]
 
-    loop (pad:8 = 0 .. 8) [
-        536870912@[(src_len + pad) * 1] = 0;
+    loop pad:8 = 0 .. 8 [
+        536870912@1[src_len + pad] = 0;
     ]
 
     arena = arena_init!(553648128, 1000000000);

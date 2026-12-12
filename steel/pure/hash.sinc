@@ -10,15 +10,15 @@ fn hash_fnv1a!(slice) [
     ptr = slice.SLICE_PTR;
     len = slice.SLICE_LEN;
     h   = FNV_OFFSET;
-    loop (idx:10000000 = 0 .. len) [
-        h = (h ^ ptr@[idx * 1]) * FNV_PRIME;
+    loop idx:10000000 = 0 .. len [
+        h = (h ^ ptr@1[idx]) * FNV_PRIME;
     ]
     ret h;
 ]
 
 fn hash_fnv1a_update!(h, buf, len) [
-    loop (idx:10000000 = 0 .. len) [
-        h = (h ^ buf@[idx * 1]) * FNV_PRIME;
+    loop idx:10000000 = 0 .. len [
+        h = (h ^ buf@1[idx]) * FNV_PRIME;
     ]
     ret h;
 ]

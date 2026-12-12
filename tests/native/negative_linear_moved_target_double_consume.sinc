@@ -1,17 +1,16 @@
 // COMPILE_ERROR: 8
-// Test: Target of a linear move is linear and cannot be consumed twice
+// Test: Passing the same handle to multiple call arguments without ~ is rejected
 extern fn mmap!();
+
+fn add_both!(a:8@, b:8@) [
+    ret a@[0] + b@[0];
+]
 
 fn main!() [
     raw_p = mmap!(0, 4096, 3, 34, -1, 0);
-    if (raw_p < 1) [
+    if raw_p < 1 [
         ret 1;
     ]
-    raw [
-        packet:8@ = raw_p;
-    ]
-    p = packet~;
-    a = p~;
-    b = p~;
-    ret a@[0] + b@[0];
+    packet:8@ = raw_p~;
+    ret add_both!(packet, packet);
 ]

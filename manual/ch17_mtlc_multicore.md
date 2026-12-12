@@ -25,10 +25,10 @@ Architecture spans three modules:
 Worker payloads compiled as standalone `.safe v2` modules must satisfy strict static certificate checks before `mmap` + `mprotect(..., PROT_READ | PROT_EXEC)`:
 * **Header & size bounds:** Magic `0x53414645` (`MTLC_SAFE_MAGIC`), version `2` (`MTLC_SAFE_VERSION`), alignment `64` (`MTLC_SAFE_ALIGN`), and `0 < code_len <= 16 MiB` (`MTLC_MAX_CODE_BYTES`) with `0 <= main_off < code_len`.
 * **Trinity worker capability contract (Word 4):**
-  * `has_raw == 0` (no `extern` calls or raw OS syscalls inside pure compute worker tiles),
+  * `has_raw == 0` (no `~` unsafe escapes, `extern` calls, or raw syscalls inside pure compute worker tiles),
   * `fn_eff <= 2` (local memory writes only; syscalls/external effects rejected),
   * `param_cnt == 5` and valid write mask (`(w_mask & -2) == 0` — at most param 0 `out` is writable),
-  * Handle capacities (`meta_out@[4..7]`): when param 0 is writable, it must be a linear handle (`is_handle == 1`) with non-zero word capacity divisible by `8` (`(cap & 7) == 0`).
+  * Handle capacities (`meta_out@[4..7]`): when param 0 is writable, it must be a disjoint handle (`is_handle == 1`) with non-zero word capacity divisible by `8` (`(cap & 7) == 0`).
 
 ### 1.4 Colocated Dispatch & 2-Tier Core-Leader Reduction
 * **`mtlc_run!(hdr, out, in0, in1, shared, scalar, n_words)`** validates output alignment (`(out & 63) == 0`), minimum word count (`n_words >= w_cnt * cap`), and disjointness between writable `out` and readable `in0`/`in1`/`shared` (exiting with **`45`** on invalid spans).
@@ -42,5 +42,5 @@ Worker payloads compiled as standalone `.safe v2` modules must satisfy strict st
 
 * **`work_ctx` / `shared` Sharing:** SINC does not verify compile-time `Send`/`Sync` or cross-thread alias partitioning on arbitrary shared arguments (`MTLC_ARG3`). Callers must partition writable buffers disjointly by worker `tid` (or keep shared buffers read-only).
 * **Single Address Space:** Workers execute inside one `CLONE_VM` address space under `PROT_READ | PROT_EXEC` (trusted W^X compute tiles, not isolated hardware sandboxes) and rely on x86-64 TSO publication ordering (`MTLC_SLOT_RES` / `MTLC_SLOT_PAIR_SUM` written before `MTLC_SLOT_DONE`).
-* **Worker Compilation Pattern:** Worker `.sinc` files take the 5-argument tile signature `(out:N, in0:N, in1:N, shared:M, scalar)` and return a scalar reduction value, compiled via `./bin/sinc worker.sinc worker.safe` and loaded at runtime by `mtlc_create!(arena, "worker.safe")`.
+* **Worker Compilation Pattern:** Worker `.sinc` files take the 5-argument tile signature `(out:N@, in0:N@, in1:N@, shared:M@, scalar)` and return a scalar reduction value, compiled via `./bin/sinc worker.sinc worker.safe` and loaded at runtime by `mtlc_create!(arena, "worker.safe")`.
 

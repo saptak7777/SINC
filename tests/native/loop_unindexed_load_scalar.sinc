@@ -6,7 +6,7 @@ fn main!() [
     buf = mmap!(0, 4096, 3, 34, -1, 0);
     buf@[0] = 42;
     sum = 0;
-    loop (i:1000 = 0 .. 1000) [
+    loop i:1000 = 0 .. 1000 [
         v = buf@;
         sum = sum + v;
     ]

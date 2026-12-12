@@ -62,7 +62,7 @@ fn compile_core!(src_buf, buf_bytes, arena) [
         sys_exit!(11);
     ]
     f_by_sym = prog_desc@[7];
-    loop (i = 0 .. fc) [
+    loop i = 0 .. fc [
         f_desc = ft@[i];
         if (f_desc@[7] > 0) [
             ir_inline!(arena, f_desc, f_by_sym, global_scratch_tape);
@@ -70,7 +70,7 @@ fn compile_core!(src_buf, buf_bytes, arena) [
     ]
 
     total_insts = 0;
-    loop (i = 0 .. fc) [
+    loop i = 0 .. fc [
         f_desc = ft@[i];
         _ = ir_unroll!(arena, f_desc, global_scratch_tape);
         ir_loops!(arena, f_desc, global_scratch_tape);
