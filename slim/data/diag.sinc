@@ -46,7 +46,7 @@ fn diag_poke_ch!(buf, off_ptr, ch) [
 ]
 
 fn diag_poke_str!(buf, off_ptr, str_ptr, len) [
-    if (len > 0) [
+    pick len > 0 [
         loop i:10000 = 0 .. len [
             ch = str_ptr@1[i];
             diag_poke_ch!(buf, off_ptr, ch);
@@ -56,22 +56,22 @@ fn diag_poke_str!(buf, off_ptr, str_ptr, len) [
 ]
 
 fn diag_poke_dec!(buf, off_ptr, val) [
-    if (val == 0) [
+    pick val == 0 [
         diag_poke_ch!(buf, off_ptr, 48); // '0'
         ret 0;
     ]
     v = val;
-    if (v > 999) [
+    pick v > 999 [
         d = v / 1000;
         diag_poke_ch!(buf, off_ptr, d + 48);
         v = v - (d * 1000);
     ]
-    if (v > 99) [
+    pick v > 99 [
         d = v / 100;
         diag_poke_ch!(buf, off_ptr, d + 48);
         v = v - (d * 100);
     ]
-    if (v > 9) [
+    pick v > 9 [
         d = v / 10;
         diag_poke_ch!(buf, off_ptr, d + 48);
         v = v - (d * 10);
@@ -390,13 +390,13 @@ fn diag_emit_tag!(buf, tag_type, line_num, name_ptr, name_len) [
     diag_poke_ch!(buf, off_ptr, 58); // ':'
     diag_poke_ch!(buf, off_ptr, 32); // ' '
 
-    if (tag_type == TAG_LAZY) [
+    pick tag_type == TAG_LAZY [
         // "LAZY] "
         diag_poke_ch!(buf, off_ptr, 76); diag_poke_ch!(buf, off_ptr, 65);
         diag_poke_ch!(buf, off_ptr, 90); diag_poke_ch!(buf, off_ptr, 89);
         diag_poke_ch!(buf, off_ptr, 93); diag_poke_ch!(buf, off_ptr, 32);
     ]
-    if (tag_type == TAG_DEAD_WEIGHT) [
+    pick tag_type == TAG_DEAD_WEIGHT [
         // "DEAD WEIGHT] "
         diag_poke_ch!(buf, off_ptr, 68); diag_poke_ch!(buf, off_ptr, 69);
         diag_poke_ch!(buf, off_ptr, 65); diag_poke_ch!(buf, off_ptr, 68);
@@ -406,7 +406,7 @@ fn diag_emit_tag!(buf, tag_type, line_num, name_ptr, name_len) [
         diag_poke_ch!(buf, off_ptr, 84); diag_poke_ch!(buf, off_ptr, 93);
         diag_poke_ch!(buf, off_ptr, 32);
     ]
-    if (tag_type == TAG_UNNECESSARY) [
+    pick tag_type == TAG_UNNECESSARY [
         // "UNNECESSARY] "
         diag_poke_ch!(buf, off_ptr, 85); diag_poke_ch!(buf, off_ptr, 78);
         diag_poke_ch!(buf, off_ptr, 78); diag_poke_ch!(buf, off_ptr, 69);
@@ -416,7 +416,7 @@ fn diag_emit_tag!(buf, tag_type, line_num, name_ptr, name_len) [
         diag_poke_ch!(buf, off_ptr, 89); diag_poke_ch!(buf, off_ptr, 93);
         diag_poke_ch!(buf, off_ptr, 32);
     ]
-    if (tag_type == TAG_UNVERIFIED) [
+    pick tag_type == TAG_UNVERIFIED [
         // "UNVERIFIED] "
         diag_poke_ch!(buf, off_ptr, 85); diag_poke_ch!(buf, off_ptr, 78);
         diag_poke_ch!(buf, off_ptr, 86); diag_poke_ch!(buf, off_ptr, 69);
@@ -425,7 +425,7 @@ fn diag_emit_tag!(buf, tag_type, line_num, name_ptr, name_len) [
         diag_poke_ch!(buf, off_ptr, 69); diag_poke_ch!(buf, off_ptr, 68);
         diag_poke_ch!(buf, off_ptr, 93); diag_poke_ch!(buf, off_ptr, 32);
     ]
-    if (tag_type == TAG_WEAK_TEST) [
+    pick tag_type == TAG_WEAK_TEST [
         // "WEAK TEST] "
         diag_poke_ch!(buf, off_ptr, 87); diag_poke_ch!(buf, off_ptr, 69);
         diag_poke_ch!(buf, off_ptr, 65); diag_poke_ch!(buf, off_ptr, 75);
@@ -434,7 +434,7 @@ fn diag_emit_tag!(buf, tag_type, line_num, name_ptr, name_len) [
         diag_poke_ch!(buf, off_ptr, 84); diag_poke_ch!(buf, off_ptr, 93);
         diag_poke_ch!(buf, off_ptr, 32);
     ]
-    if (tag_type == TAG_REGRESSION) [
+    pick tag_type == TAG_REGRESSION [
         // "REGRESSION] "
         diag_poke_ch!(buf, off_ptr, 82); diag_poke_ch!(buf, off_ptr, 69);
         diag_poke_ch!(buf, off_ptr, 71); diag_poke_ch!(buf, off_ptr, 82);
@@ -443,27 +443,27 @@ fn diag_emit_tag!(buf, tag_type, line_num, name_ptr, name_len) [
         diag_poke_ch!(buf, off_ptr, 79); diag_poke_ch!(buf, off_ptr, 78);
         diag_poke_ch!(buf, off_ptr, 93); diag_poke_ch!(buf, off_ptr, 32);
     ]
-    if (tag_type == TAG_GHOST) [
+    pick tag_type == TAG_GHOST [
         // "GHOST] "
         diag_poke_ch!(buf, off_ptr, 71); diag_poke_ch!(buf, off_ptr, 72);
         diag_poke_ch!(buf, off_ptr, 79); diag_poke_ch!(buf, off_ptr, 83);
         diag_poke_ch!(buf, off_ptr, 84); diag_poke_ch!(buf, off_ptr, 93);
         diag_poke_ch!(buf, off_ptr, 32);
     ]
-    if (tag_type == TAG_SPIN) [
+    pick tag_type == TAG_SPIN [
         // "SPIN] "
         diag_poke_ch!(buf, off_ptr, 83); diag_poke_ch!(buf, off_ptr, 80);
         diag_poke_ch!(buf, off_ptr, 73); diag_poke_ch!(buf, off_ptr, 78);
         diag_poke_ch!(buf, off_ptr, 93); diag_poke_ch!(buf, off_ptr, 32);
     ]
-    if (tag_type == TAG_EAGER) [
+    pick tag_type == TAG_EAGER [
         // "EAGER] "
         diag_poke_ch!(buf, off_ptr, 69); diag_poke_ch!(buf, off_ptr, 65);
         diag_poke_ch!(buf, off_ptr, 71); diag_poke_ch!(buf, off_ptr, 69);
         diag_poke_ch!(buf, off_ptr, 82); diag_poke_ch!(buf, off_ptr, 93);
         diag_poke_ch!(buf, off_ptr, 32);
     ]
-    if (tag_type == TAG_BANDAID) [
+    pick tag_type == TAG_BANDAID [
         // "BANDAID] "
         diag_poke_ch!(buf, off_ptr, 66); diag_poke_ch!(buf, off_ptr, 65);
         diag_poke_ch!(buf, off_ptr, 78); diag_poke_ch!(buf, off_ptr, 68);
@@ -471,7 +471,7 @@ fn diag_emit_tag!(buf, tag_type, line_num, name_ptr, name_len) [
         diag_poke_ch!(buf, off_ptr, 68); diag_poke_ch!(buf, off_ptr, 93);
         diag_poke_ch!(buf, off_ptr, 32);
     ]
-    if (tag_type == TAG_SPLINTER) [
+    pick tag_type == TAG_SPLINTER [
         // "SPLINTER] "
         diag_poke_ch!(buf, off_ptr, 83); diag_poke_ch!(buf, off_ptr, 80);
         diag_poke_ch!(buf, off_ptr, 76); diag_poke_ch!(buf, off_ptr, 73);
@@ -479,14 +479,14 @@ fn diag_emit_tag!(buf, tag_type, line_num, name_ptr, name_len) [
         diag_poke_ch!(buf, off_ptr, 69); diag_poke_ch!(buf, off_ptr, 82);
         diag_poke_ch!(buf, off_ptr, 93); diag_poke_ch!(buf, off_ptr, 32);
     ]
-    if (tag_type == TAG_FOSSIL) [
+    pick tag_type == TAG_FOSSIL [
         // "FOSSIL] "
         diag_poke_ch!(buf, off_ptr, 70); diag_poke_ch!(buf, off_ptr, 79);
         diag_poke_ch!(buf, off_ptr, 83); diag_poke_ch!(buf, off_ptr, 83);
         diag_poke_ch!(buf, off_ptr, 73); diag_poke_ch!(buf, off_ptr, 76);
         diag_poke_ch!(buf, off_ptr, 93); diag_poke_ch!(buf, off_ptr, 32);
     ]
-    if (tag_type == TAG_OVERCHECK) [
+    pick tag_type == TAG_OVERCHECK [
         // "OVERCHECK] "
         diag_poke_ch!(buf, off_ptr, 79); diag_poke_ch!(buf, off_ptr, 86);
         diag_poke_ch!(buf, off_ptr, 69); diag_poke_ch!(buf, off_ptr, 82);
@@ -495,7 +495,7 @@ fn diag_emit_tag!(buf, tag_type, line_num, name_ptr, name_len) [
         diag_poke_ch!(buf, off_ptr, 75); diag_poke_ch!(buf, off_ptr, 93);
         diag_poke_ch!(buf, off_ptr, 32);
     ]
-    if (tag_type == TAG_REFETCH) [
+    pick tag_type == TAG_REFETCH [
         // "REFETCH] "
         diag_poke_ch!(buf, off_ptr, 82); diag_poke_ch!(buf, off_ptr, 69);
         diag_poke_ch!(buf, off_ptr, 70); diag_poke_ch!(buf, off_ptr, 69);
@@ -503,7 +503,7 @@ fn diag_emit_tag!(buf, tag_type, line_num, name_ptr, name_len) [
         diag_poke_ch!(buf, off_ptr, 72); diag_poke_ch!(buf, off_ptr, 93);
         diag_poke_ch!(buf, off_ptr, 32);
     ]
-    if (tag_type == TAG_RAWDATA) [
+    pick tag_type == TAG_RAWDATA [
         // "RAWDATA] "
         diag_poke_ch!(buf, off_ptr, 82); diag_poke_ch!(buf, off_ptr, 65);
         diag_poke_ch!(buf, off_ptr, 87); diag_poke_ch!(buf, off_ptr, 68);
@@ -511,7 +511,7 @@ fn diag_emit_tag!(buf, tag_type, line_num, name_ptr, name_len) [
         diag_poke_ch!(buf, off_ptr, 65); diag_poke_ch!(buf, off_ptr, 93);
         diag_poke_ch!(buf, off_ptr, 32);
     ]
-    if (tag_type == TAG_WRAPPER) [
+    pick tag_type == TAG_WRAPPER [
         // "WRAPPER] "
         diag_poke_ch!(buf, off_ptr, 87); diag_poke_ch!(buf, off_ptr, 82);
         diag_poke_ch!(buf, off_ptr, 65); diag_poke_ch!(buf, off_ptr, 80);
@@ -524,18 +524,18 @@ fn diag_emit_tag!(buf, tag_type, line_num, name_ptr, name_len) [
     file_count = buf@[451];
     file_idx   = buf@[452];
 
-    if ((file_count > 1) & (file_table != 0)) [
+    pick (file_count > 1) & (file_table != 0) [
         foff = file_idx * 4;
         f_path = file_table@[(foff + 0)];
         f_len  = file_table@[(foff + 1)];
-        if (f_len > 0) [
+        pick f_len > 0 [
             diag_poke_str!(buf, off_ptr, f_path, f_len);
             diag_poke_ch!(buf, off_ptr, 58); // ':'
         ]
     ]
 
     // 2. Line number (if > 0): "line N: "
-    if (line_num > 0) [
+    pick line_num > 0 [
         diag_poke_ch!(buf, off_ptr, 108); // 'l'
         diag_poke_ch!(buf, off_ptr, 105); // 'i'
         diag_poke_ch!(buf, off_ptr, 110); // 'n'
@@ -547,57 +547,57 @@ fn diag_emit_tag!(buf, tag_type, line_num, name_ptr, name_len) [
     ]
 
     // 3. Name or identifier
-    if (name_len > 0) [
+    pick name_len > 0 [
         diag_poke_str!(buf, off_ptr, name_ptr, name_len);
     ]
 
     // 4. Detailed description
-    if (tag_type == TAG_LAZY) [
+    pick tag_type == TAG_LAZY [
         diag_poke_lazy_desc!(buf, off_ptr);
     ]
-    if (tag_type == TAG_DEAD_WEIGHT) [
+    pick tag_type == TAG_DEAD_WEIGHT [
         diag_poke_dead_weight_desc!(buf, off_ptr);
     ]
-    if (tag_type == TAG_UNNECESSARY) [
+    pick tag_type == TAG_UNNECESSARY [
         diag_poke_unnecessary_desc!(buf, off_ptr);
     ]
-    if (tag_type == TAG_UNVERIFIED) [
+    pick tag_type == TAG_UNVERIFIED [
         diag_poke_unverified_desc!(buf, off_ptr);
     ]
-    if (tag_type == TAG_WEAK_TEST) [
+    pick tag_type == TAG_WEAK_TEST [
         diag_poke_weak_test_desc!(buf, off_ptr);
     ]
-    if (tag_type == TAG_REGRESSION) [
+    pick tag_type == TAG_REGRESSION [
         diag_poke_regression_desc!(buf, off_ptr);
     ]
-    if (tag_type == TAG_GHOST) [
+    pick tag_type == TAG_GHOST [
         diag_poke_ghost_desc!(buf, off_ptr);
     ]
-    if (tag_type == TAG_SPIN) [
+    pick tag_type == TAG_SPIN [
         diag_poke_spin_desc!(buf, off_ptr);
     ]
-    if (tag_type == TAG_EAGER) [
+    pick tag_type == TAG_EAGER [
         diag_poke_eager_desc!(buf, off_ptr);
     ]
-    if (tag_type == TAG_BANDAID) [
+    pick tag_type == TAG_BANDAID [
         diag_poke_bandaid_desc!(buf, off_ptr);
     ]
-    if (tag_type == TAG_SPLINTER) [
+    pick tag_type == TAG_SPLINTER [
         diag_poke_splinter_desc!(buf, off_ptr);
     ]
-    if (tag_type == TAG_FOSSIL) [
+    pick tag_type == TAG_FOSSIL [
         diag_poke_fossil_desc!(buf, off_ptr);
     ]
-    if (tag_type == TAG_OVERCHECK) [
+    pick tag_type == TAG_OVERCHECK [
         diag_poke_overcheck_desc!(buf, off_ptr);
     ]
-    if (tag_type == TAG_REFETCH) [
+    pick tag_type == TAG_REFETCH [
         diag_poke_refetch_desc!(buf, off_ptr);
     ]
-    if (tag_type == TAG_RAWDATA) [
+    pick tag_type == TAG_RAWDATA [
         diag_poke_rawdata_desc!(buf, off_ptr);
     ]
-    if (tag_type == TAG_WRAPPER) [
+    pick tag_type == TAG_WRAPPER [
         diag_poke_wrapper_desc!(buf, off_ptr);
     ]
 

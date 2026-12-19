@@ -1,11 +1,7 @@
 // EXPECT: 88
 // REQUIRE_INSN: cmov
 fn select_max(a, b) [
-    res = b;
-    if (a > b) [
-        res = a;
-    ]
-    ret res;
+    ret pick b [ a [ a > b ] ];
 ]
 
 fn helper(x) [

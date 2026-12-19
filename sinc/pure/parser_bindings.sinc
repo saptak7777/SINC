@@ -12,7 +12,7 @@ fn bindings_init!(bindings, sym_count) [
 
 fn bindings_scope_close!(journal, bindings, mark) [
     b_end = journal@[0];
-    if (b_end > mark) [
+    pick b_end > mark [
         loop i:10000 = 0 .. (b_end - mark) [
             j_off = 1 + ((b_end - 1 - i) * 2);
             bindings@[journal@[j_off]] = journal@[(j_off + 1)];
@@ -34,7 +34,7 @@ fn bindings_set!(journal, bindings, sym_id, new_val) [
 
 fn bindings_get!(bindings, sym_id) [
     w0 = bindings@[sym_id];
-    if ((w0 & 255) != 1) [
+    pick (w0 & 255) != 1 [
         sys_exit!(8);
     ]
     ret (w0 >> 8) & 16777215;

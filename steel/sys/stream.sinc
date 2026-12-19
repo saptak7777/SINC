@@ -17,7 +17,7 @@ fn stream_new!(arena, ptr, len) [
 
 fn stream_read_byte!(stream) [
     cursor = stream.STREAM_CURSOR;
-    if (cursor == stream.STREAM_LEN) [ ret -1; ]
+    pick cursor == stream.STREAM_LEN [ ret -1; ]
     ptr = stream.STREAM_PTR;
     ch = ptr@1[cursor];
     stream.STREAM_CURSOR = cursor + 1;
@@ -26,7 +26,7 @@ fn stream_read_byte!(stream) [
 
 fn stream_peek_byte!(stream, offset) [
     pos = stream.STREAM_CURSOR + offset;
-    if (!(pos < stream.STREAM_LEN)) [ ret -1; ]
+    pick !(pos < stream.STREAM_LEN) [ ret -1; ]
     ptr = stream.STREAM_PTR;
     ret ptr@1[pos];
 ]

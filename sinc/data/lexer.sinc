@@ -18,6 +18,7 @@ const TOK_FLAGS = 3;
 // Token Metadata Flags (Stored in TOK_FLAGS)
 const FLAG_PURE   = 2;
 const FLAG_HANDLE = 4;
+const FLAG_WILD   = 8;
 
 // Single-Source Iterative TRG Lexer Engine (Zero-Table)
 fn lexer_next_token!(state, sym_table, sym_capacity, sym_count, out_token) [
@@ -30,57 +31,54 @@ fn lexer_next_token!(state, sym_table, sym_capacity, sym_count, out_token) [
 
     // 1. Skip Whitespace (240..242) & Comments (115/115 and 115/114)
     loop step:10000000 = 0 .. (src_len + 1) [
-        if (!(cursor < src_len)) [
+        pick !(cursor < src_len) [
             step = src_len + 1;
-        ] else [
+        ], _ [
             ch = src_ptr@1[cursor];
-            if ((ch > 239) & (ch < 243)) [
+            pick (ch > 239) & (ch < 243) [
                 ptr = src_ptr + cursor;
-                if (ptr@[0] == -1085102592571150096) [
+                pick ptr@[0] == -1085102592571150096 [
                     cursor = cursor + 8;
-                ] else [
+                ], _ [
                     cursor = cursor + 1;
                 ]
-            ] else [
-                if (ch == 115) [
-                    nch = src_ptr@1[cursor + 1];
-                    if ((nch == 115) | (nch == 114)) [
-                        cursor = cursor + 2;
-                        loop ck:10000000 = cursor .. src_len [
-                            c_ch = src_ptr@1[cursor];
-                            cursor = cursor + 1;
-                            if ((nch == 115) & (c_ch == 241)) [
-                                ck = src_len;
+            ], ch == 115 [
+                nch = src_ptr@1[cursor + 1];
+                pick (nch == 115) | (nch == 114) [
+                    cursor = cursor + 2;
+                    loop ck:10000000 = cursor .. src_len [
+                        c_ch   = src_ptr@1[cursor];
+                        cursor = cursor + 1;
+                        done_l = (nch == 115) & (c_ch == 241);
+                        done_b = (nch == 114) & (c_ch == 114) & (src_ptr@1[cursor] == 115);
+                        pick done_l | done_b [
+                            pick done_b [
+                                cursor = cursor + 1;
                             ]
-                            if ((nch == 114) & (c_ch == 114)) [
-                                if (src_ptr@1[cursor] == 115) [
-                                    cursor = cursor + 1;
-                                    ck = src_len;
-                                ]
-                            ]
+                            ck = src_len;
                         ]
-                    ] else [
-                        step = src_len + 1;
                     ]
-                ] else [
+                ], _ [
                     step = src_len + 1;
                 ]
+            ], _ [
+                step = src_len + 1;
             ]
         ]
     ]
 
-    if (cursor < src_len) [
+    pick cursor < src_len [
         ch = src_ptr@1[cursor];
 
         // 2. Digit Literal: 52..61 (0x34..0x3D)
         is_digit = !(ch < 52) & !(ch > 61);
-        if (is_digit) [
+        pick is_digit [
             tok_type = 10;
             loop k:10000000 = cursor .. src_len [
                 d_ch = src_ptr@1[cursor];
-                if ((d_ch < 52) | (d_ch > 61)) [
+                pick (d_ch < 52) | (d_ch > 61) [
                     k = src_len;
-                ] else [
+                ], _ [
                     tok_val = (tok_val * 10) + (d_ch - 52);
                     cursor = cursor + 1;
                 ]
@@ -90,16 +88,16 @@ fn lexer_next_token!(state, sym_table, sym_capacity, sym_count, out_token) [
         // 3. Identifier or Keyword (Canonical TRG Aperture: Bank A, Bank B, or Underscore 243)
         is_lang = (ch & 112) != 112;
         is_ident_start = (is_lang & !is_digit) | (ch == 243);
-        if ((tok_type == 0) & is_ident_start) [
+        pick (tok_type == 0) & is_ident_start [
             start_cursor = cursor;
             cursor = cursor + 1;
             loop k:10000000 = cursor .. src_len [
                 i_ch = src_ptr@1[cursor];
                 is_sym = (i_ch == 243) | (i_ch == 120);
                 is_cont = ((i_ch & 112) != 112) | is_sym;
-                if (!is_cont) [
+                pick !is_cont [
                     k = src_len;
-                ] else [
+                ], _ [
                     cursor = cursor + 1;
                 ]
             ]
@@ -107,37 +105,27 @@ fn lexer_next_token!(state, sym_table, sym_capacity, sym_count, out_token) [
             len = cursor - start_cursor;
             tok_flags = FLAG_PURE;
 
-            if (ptr@1[len - 1] == 120) [
+            pick ptr@1[len - 1] == 120 [
                 tok_flags = tok_flags & -3;
+            ]
+            pick (len == 1) & (ch == 243) [
+                tok_flags = tok_flags | FLAG_WILD;
             ]
 
             // 3.1. Flattened SWAR 1-Load Keyword Matching (Rule 15 Compliant)
-            if (len < 7) [
-                kw = ptr@[0] & ((1 << (len << 3)) - 1);
-                if ((len == 2) & (kw == 10015)) [
-                    tok_type = 1;
-                ]
-                if ((len == 2) & (kw == 7970)) [
-                    tok_type = 5;
-                ]
-                if ((len == 3) & (kw == 2956843)) [
-                    tok_type = 3;
-                ]
-                if ((len == 4) & (kw == 690497573)) [
-                    tok_type = 6;
-                ]
-                if ((len == 4) & (kw == 506209566)) [
-                    tok_type = 7;
-                ]
-                if ((len == 5) & (kw == 194014291996)) [
-                    tok_type = 4;
-                ]
-                if ((len == 6) & (kw == 43066143355166)) [
-                    tok_type = 8;
-                ]
+            pick len < 7 [
+                kw       = ptr@[0] & ((1 << (len << 3)) - 1);
+                tok_type = pick 0 [
+                    1 [ (len == 2) & (kw == 10015) ]
+                    5 [ (len == 4) & (kw == 605823529) ]
+                    3 [ (len == 3) & (kw == 2956843) ]
+                    6 [ (len == 4) & (kw == 690497573) ]
+                    4 [ (len == 5) & (kw == 194014291996) ]
+                    8 [ (len == 6) & (kw == 43066143355166) ]
+                ];
             ]
 
-            if (tok_type == 0) [
+            pick tok_type == 0 [
                 state.LEX_TMP_PTR = ptr;
                 state.LEX_TMP_LEN = len;
                 tmp_slice = state + 32;
@@ -149,20 +137,20 @@ fn lexer_next_token!(state, sym_table, sym_capacity, sym_count, out_token) [
         ]
 
         // 4. Delimiters (244..253) & Operators (112..127) via Direct TRG Byte Token IDs
-        if (tok_type == 0) [
+        pick tok_type == 0 [
             tok_type = ch;
             cursor = cursor + 1;
-            if (((ch > 116) & (ch < 121)) | (ch == 253)) [
+            pick ((ch > 116) & (ch < 121)) | (ch == 253) [
                 nch = src_ptr@1[cursor];
-                if ((ch == nch) & (ch < 120)) [
+                pick (ch == nch) & (ch < 120) [
                     tok_type = ch + 12;
                     cursor = cursor + 1;
                 ]
-                if ((ch == 120) & (nch == 117)) [
+                pick (ch == 120) & (nch == 117) [
                     tok_type = 132;
                     cursor = cursor + 1;
                 ]
-                if ((ch == 253) & (nch == 253)) [
+                pick (ch == 253) & (nch == 253) [
                     tok_type = 128;
                     cursor = cursor + 1;
                 ]

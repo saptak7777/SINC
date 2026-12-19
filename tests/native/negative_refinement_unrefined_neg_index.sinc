@@ -6,7 +6,7 @@ extern fn mmap!();
 
 fn test_negative_index_rejected!() [
     raw_p = mmap!(0, 4096, 3, 34, -1, 0);
-    if (raw_p < 1) [
+    pick raw_p < 1 [
         ret 1;
     ]
         buf:10@ = raw_p~;

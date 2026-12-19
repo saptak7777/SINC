@@ -25,7 +25,7 @@ fn test_back_edge_max_reg(base) [
         sum = sum + (t8 - t7);
     ]
 
-    if (v10 == base + 42) [
+    pick v10 == base + 42 [
         ret 42;
     ]
     ret 0;

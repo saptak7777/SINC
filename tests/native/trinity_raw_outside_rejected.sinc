@@ -4,7 +4,7 @@ extern fn mmap!();
 
 fn main!() [
     p = mmap!(0, 4096, 3, 34, -1, 0);
-    if (p < 1) [
+    pick p < 1 [
         ret 1;
     ]
     buf:8@ = p;

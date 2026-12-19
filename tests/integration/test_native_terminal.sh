@@ -45,11 +45,11 @@ fn main!(argc, argv_ptr) [
     win_buf@[0] = 0;
     res = steel_tty_winsize!(win_buf);
     // In a valid PTY, res == 0
-    if (res != 0) [ sys_exit!(10); ]
+    pick res != 0 [ sys_exit!(10); ]
 
     rows = win_buf@[0] & 65535;
     cols = (win_buf@[0] >> 16) & 65535;
-    if ((rows != 24) | (cols != 80)) [ sys_exit!(11); ]
+    pick (rows != 24) | (cols != 80) [ sys_exit!(11); ]
 
     sys_exit!(42);
     ret 0;
@@ -81,11 +81,11 @@ fn main!(argc, argv_ptr) [
 
     raw_buf = arena_alloc_words!(arena, 5);
     saved_buf = arena_alloc_words!(arena, 5);
-    if (steel_tty_raw!(raw_buf, saved_buf) != 0) [ sys_exit!(20); ]
+    pick steel_tty_raw!(raw_buf, saved_buf) != 0 [ sys_exit!(20); ]
 
     key_buf = arena_alloc_words!(arena, 1);
     bytes_read = sys_read!(0, key_buf, 1);
-    if (bytes_read != 1) [ sys_exit!(21); ]
+    pick bytes_read != 1 [ sys_exit!(21); ]
     key = key_buf@[0] & 255;
 
     steel_tty_cooked!(saved_buf);
@@ -118,15 +118,15 @@ fn main!(argc, argv_ptr) [
 
     raw_buf = arena_alloc_words!(arena, 5);
     saved_buf = arena_alloc_words!(arena, 5);
-    if (steel_tty_nonblocking!(raw_buf, saved_buf) != 0) [ sys_exit!(30); ]
+    pick steel_tty_nonblocking!(raw_buf, saved_buf) != 0 [ sys_exit!(30); ]
 
     key_buf = arena_alloc_words!(arena, 1);
     // With no input piped, read MUST return 0 immediately without blocking
     bytes_read = sys_read!(0, key_buf, 1);
-    if (bytes_read != 0) [ sys_exit!(31); ]
+    pick bytes_read != 0 [ sys_exit!(31); ]
 
     // Cooked restoration
-    if (steel_tty_cooked!(saved_buf) != 0) [ sys_exit!(32); ]
+    pick steel_tty_cooked!(saved_buf) != 0 [ sys_exit!(32); ]
 
     sys_exit!(77);
     ret 0;

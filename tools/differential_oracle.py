@@ -155,16 +155,16 @@ def generate_program_pair(rng):
         "fn mut_leaf(u, v, w) [",
         "    u = u + 2;",
         "    v = v - w;",
-        "    if (u > v) [ ret u * 2 + w; ]",
+        "    pick u > v [ ret u * 2 + w; ]",
         "    ret v + (u >> 1);",
         "]",
         "fn erls_mix(c, a, x) [",
         "    y = 3;",
-        "    if (c != 0) [",
+        "    pick c != 0 [",
         "        x = a;",
         "        y = x + 5;",
         "    ]",
-        "    if (c) [",
+        "    pick c [",
         "        c = 0;",
         "        y = y + 7;",
         "    ]",
@@ -276,7 +276,7 @@ def generate_program_pair(rng):
             lc.append(f"    x = x >> {s}; y = (y & 127) << {s};")
         elif kind == "br":
             cmpop = rng.choice(["<", ">", "==", "!="])
-            ls.append(f"    if (x {cmpop} y) [ acc = acc + {k}; ] else [ acc = acc - {k}; ]")
+            ls.append(f"    pick x {cmpop} y [ acc = acc + {k}; ], _ [ acc = acc - {k}; ]")
             lc.append(f"    if (x {cmpop} y) {{ acc = acc + {k}; }} else {{ acc = acc - {k}; }}")
         elif kind == "call":
             ls.append(f"    acc = acc + mut_leaf(x, y, z + {k});")

@@ -1,7 +1,7 @@
 // EXPECT: 77
 // Test: Equality comparison and filtering via scalar branches
 fn count_matches(val, target) [
-    if (val == target) [
+    pick val == target [
         ret 1;
     ]
     ret 0;

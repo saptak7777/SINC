@@ -1,0 +1,13 @@
+// EXPECT: 142
+// REQUIRE_INSN: cmov
+fn clamp(v) [
+    ret pick v [ 100 [ v > 100 ] 0 [ v < 0 ] ];
+]
+
+fn main() [
+    a = clamp(150);
+    b = clamp(-5);
+    c = clamp(42);
+    ret a + b + c;
+]
+

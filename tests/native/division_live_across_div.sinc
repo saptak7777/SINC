@@ -9,7 +9,7 @@ fn helper_dynamic(val) [
 ]
 
 fn compute_div(a, b, c) [
-    if (c == 0) [
+    pick c == 0 [
         ret 0;
     ]
     x = a + b;

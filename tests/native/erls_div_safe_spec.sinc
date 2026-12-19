@@ -5,7 +5,7 @@ extern fn mmap!();
 
 fn main!() [
     raw_p = mmap!(0, 4096, 3, 34, -1, 0);
-    if (raw_p < 1) [
+    pick raw_p < 1 [
         ret 1;
     ]
         buf:8@ = raw_p~;
@@ -16,12 +16,9 @@ fn main!() [
     b = buf@[1];
     a = buf@[2];
     q = 0;
-    if (c != 0) [
+    pick c != 0 [
         q = a / b;
     ]
-    r = 21;
-    if (c != 0) [
-        r = a / 2;
-    ]
+    r = pick 21 [ a / 2 [ c != 0 ] ];
     ret q + r;
 ]

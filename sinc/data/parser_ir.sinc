@@ -14,9 +14,10 @@ const FLAG_LINEAR_NO_ALIAS = 288230376151711744;
 const META_HANDLE          = 1152921504606846976;
 const META_BOUNDED         = 4611686018427387904;
 
-const ROLE_VEC_8LANE   = 1;
-const ROLE_VEC_INDUCT  = 3;
-const ROLE_CMOV_SELECT = 4;
+const ROLE_VEC_8LANE       = 1;
+const ROLE_VEC_INDUCT      = 3;
+const MASK_SRC2_READ       = 244; // LOAD_IND(2) | BIN(4) | CMP(5) | SELECT(6) | STORE_IND(7)
+const MASK_COMMUTATIVE_BIN = 117; // +, *, &, |, ^ (bits 0, 2, 4, 5, 6)
 
 const IR_OP_CONST     = 144115188075855873; // 1 | (FLAG_CONST << 56)
 const IR_OP_LOAD_IND  = 281474976710658;    // 2 | (EFFECT_READ << 48)
@@ -40,7 +41,7 @@ fn fresh_val!(counter) [
 fn ir_emit_raw!(ctx, op_meta, aux, dst, src1, src2, imm, range) [
     idx      = ctx@[19];
     ctx@[19] = idx + 1;
-    if (dst < 0) [
+    pick dst < 0 [
         dst = fresh_val!(ctx@[9]);
     ]
     tape_ptr = ctx@[8];
@@ -50,31 +51,31 @@ fn ir_emit_raw!(ctx, op_meta, aux, dst, src1, src2, imm, range) [
     tape_ptr@[(idx0 + 1)] = (src1 & 4294967295) | (src2 << 32);
     tape_ptr@[(idx0 + 2)] = imm;
     tape_ptr@[(idx0 + 3)] = range;
-    if ((op == 10) | (op == 11)) [
+    pick (op == 10) | (op == 11) [
         ctx@[7] = ctx@[7] | (1 << 24);
     ]
-    if (op == 3) [
+    pick op == 3 [
         ctx@[7] = ctx@[7] | (1 << 25);
     ]
-    if ((op == 2) | (op == 3) | (op == 7)) [
+    pick (op == 2) | (op == 3) | (op == 7) [
         op_eff = (op_meta >> 48) & 255;
-        if (op_eff > (ctx@[7] & 255)) [
+        pick op_eff > (ctx@[7] & 255) [
             ctx@[7] = (ctx@[7] & -256) | op_eff;
         ]
-        if ((op == 2) | (op == 7)) [
+        pick (op == 2) | (op == 7) [
             orig = ctx@[17]@[src1] & 255;
-            if ((orig == 0) | (((op_meta >> 58) & 1) == 0)) [
+            pick (orig == 0) | (((op_meta >> 58) & 1) == 0) [
                 ctx@[7] = ctx@[7] | 256;
             ]
-            if (op == 7) [
+            pick op == 7 [
                 ctx@[7] = ctx@[7] | (orig << 16);
             ]
         ]
     ]
-    if ((dst < 65535) & (op != 7) & (op != 9)) [
+    pick (dst < 65535) & (op != 7) & (op != 9) [
         ctx@[17]@[dst] = range * (op != 2);
     ]
-    if (dst == 65535) [
+    pick dst == 65535 [
         ret idx;
     ]
     ret dst;

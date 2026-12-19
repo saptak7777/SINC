@@ -4,16 +4,16 @@
 // ==========================================
 
 fn compile_core!(src_buf, buf_bytes, arena) [
-    if (buf_bytes < 72) [
+    pick buf_bytes < 72 [
         sys_exit!(20);
     ]
     w0 = src_buf@[0];
     hi = w0 >> 32;
-    if ((hi & 4294902015) != 1409286145) [
+    pick (hi & 4294902015) != 1409286145 [
         sys_exit!(20);
     ]
     trg_len = w0 & 4294967295;
-    if ((trg_len + 72) > buf_bytes) [
+    pick (trg_len + 72) > buf_bytes [
         sys_exit!(20);
     ]
 
@@ -55,16 +55,16 @@ fn compile_core!(src_buf, buf_bytes, arena) [
 
     ft = prog_desc@[0];
     fc = prog_desc@[1];
-    if (fc < 1) [
+    pick fc < 1 [
         sys_exit!(10);
     ]
-    if (fc > 1024) [
+    pick fc > 1024 [
         sys_exit!(11);
     ]
     f_by_sym = prog_desc@[7];
     loop i = 0 .. fc [
         f_desc = ft@[i];
-        if (f_desc@[7] > 0) [
+        pick f_desc@[7] > 0 [
             ir_inline!(arena, f_desc, f_by_sym, global_scratch_tape);
         ]
     ]
@@ -75,7 +75,6 @@ fn compile_core!(src_buf, buf_bytes, arena) [
         _ = ir_unroll!(arena, f_desc, global_scratch_tape);
         ir_loops!(arena, f_desc, global_scratch_tape);
         ir_simplify!(f_desc, global_scratch_tape);
-        ir_erls!(f_desc, global_scratch_tape);
         ir_dce!(f_desc, global_scratch_tape);
         total_insts = total_insts + f_desc@[1];
     ]
@@ -84,7 +83,7 @@ fn compile_core!(src_buf, buf_bytes, arena) [
 
     compile_program!(code_buffer, cursor_ptr, prog_desc, arena, total_insts);
     code_len = cursor_ptr@[0];
-    if (code_len > 40000000) [
+    pick code_len > 40000000 [
         sys_exit!(12);
     ]
 

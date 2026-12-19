@@ -1,7 +1,7 @@
 // EXPECT: 10
 // Regression (Bug #10): ERLS must never speculate IR_OP_RET or inner branches on false condition
 fn f(c) [
-    if (c) [
+    pick c [
         ret 42;
     ]
     ret 10;

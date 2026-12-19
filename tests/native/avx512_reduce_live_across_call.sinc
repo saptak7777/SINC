@@ -4,7 +4,7 @@
 extern fn mmap!();
 
 fn bump!(x) [
-    if (x < 0) [
+    pick x < 0 [
         ret 0;
     ]
     ret (x * 7) + 3;
@@ -20,7 +20,7 @@ fn run_test!(arr:16@) [
         acc = acc + arr@[i];
     ]
     after = bump!(2);
-    if ((acc != 311) | (other != 38) | (after != 17)) [
+    pick (acc != 311) | (other != 38) | (after != 17) [
         ret 1;
     ]
     ret 42;

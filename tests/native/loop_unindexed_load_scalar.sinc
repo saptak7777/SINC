@@ -10,7 +10,7 @@ fn main!() [
         v = buf@;
         sum = sum + v;
     ]
-    if (sum == 42000) [
+    pick sum == 42000 [
         ret 42;
     ]
     ret 0;

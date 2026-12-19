@@ -15,52 +15,59 @@ fn ir_unroll!(arena, func_desc, global_scratch_tape) [
     unroll_any = 0;
 
     loop loop_guard:10000000 = 0 .. curr_len [
-        if (in_idx < curr_len) [
+        pick in_idx < curr_len [
             in_w0 = tape_ptr@[(in_idx * 4)];
             unrolled = 0;
-            if ((in_w0 & 255) == 11) [
-                lp = tape_ptr@[(in_idx * 4 + 3)];
-                if (lp != 0) [
-                    w2 = tape_ptr@[(in_idx * 4 + 2)];
-                    then_tgt = w2 & 4294967295;
-                    else_tgt = (w2 >> 32) & 4294967295;
-                    if ((then_tgt == (in_idx + 1)) & (else_tgt > (in_idx + 5))) [
-                        latch_i = else_tgt - 1;
-                        start_k = lp & 4294967295;
-                        tc = lp >> 32;
-                        b_end = latch_i - 4;
-                        if ((tc > 0) & (tc < 9) & ((b_end - then_tgt) < 17)) [
-                            l_var = (tape_ptr@[(in_idx * 4 + 1)] >> 32) & 65535;
-                            body_safe = 1;
-                            loop bi:1000 = then_tgt .. b_end [
-                                bw0 = tape_ptr@[(bi * 4)];
-                                if ((((bw0 >> 48) & 255) > (EFFECT_BARRIER - 1)) | (((bw0 & 255) == 9) & (((bw0 >> 16) & 65535) == l_var))) [
-                                    body_safe = 0;
+            lp = tape_ptr@[(in_idx * 4 + 3)];
+            pick ((in_w0 & 255) == 11) & (lp != 0) [
+                w2 = tape_ptr@[(in_idx * 4 + 2)];
+                then_tgt = w2 & 4294967295;
+                else_tgt = (w2 >> 32) & 4294967295;
+                pick (then_tgt == (in_idx + 1)) & (else_tgt > (in_idx + 5)) [
+                    latch_i = else_tgt - 1;
+                    start_k = lp & 4294967295;
+                    tc = lp >> 32;
+                    b_end = latch_i - 4;
+                    pick (tc > 0) & (tc < 9) & ((b_end - then_tgt) < 17) [
+                        w1_hdr    = tape_ptr@[(in_idx * 4 + 1)];
+                        lo_reg    = w1_hdr & 4294967295;
+                        l_var     = (w1_hdr >> 32) & 65535;
+                        hi_reg    = lo_reg;
+                        body_safe = 1;
+                        loop bi:1000 = then_tgt .. b_end [
+                            bw0    = tape_ptr@[(bi * 4)];
+                            b_op   = bw0 & 255;
+                            bd     = (bw0 >> 16) & 65535;
+                            hi_reg = pick hi_reg [ bd [ (bd > hi_reg) & (bd < 65535) ] ];
+                            bad_op = (((bw0 >> 48) & 255) > (EFFECT_BARRIER - 1)) | (b_op == 3);
+                            pick bad_op | ((b_op == 9) & (bd == l_var)) [
+                                body_safe = 0;
+                            ]
+                        ]
+                        span    = hi_reg - lo_reg;
+                        cur_max = func_desc@[2];
+                        pick (body_safe == 1) & ((cur_max + ((tc - 1) * span)) < 8192) [
+                            unrolled = 1;
+                            unroll_any = 1;
+                            out_idx = out_idx - 1;
+                            index_map@[in_idx] = out_idx;
+                            base_d = cur_max - lo_reg - 1;
+                            loop iter:16 = 0 .. tc [
+                                d_shift = base_d + ((iter - 1) * span);
+                                delta   = pick 0 [ d_shift [ (iter > 0) & (span > 0) ] ];
+                                out_idx = tape_set_4!(out_tape, out_idx, 1 | (l_var << 16), -1, start_k + iter, (start_k + iter) | ((start_k + iter + 1) << 32));
+                                loop bi:1000 = then_tgt .. b_end [
+                                    out_idx = tape_copy_remap_4!(out_tape, out_idx, tape_ptr, bi, lo_reg, delta);
                                 ]
                             ]
-                            if (body_safe == 1) [
-                                unrolled = 1;
-                                unroll_any = 1;
-                                out_idx = out_idx - 1;
-                                index_map@[in_idx] = out_idx;
-                                index_map@[then_tgt] = out_idx;
-                                loop iter:16 = 0 .. tc [
-                                    out_idx = tape_set_4!(out_tape, out_idx, 1 | (l_var << 16), -1, start_k + iter, (start_k + iter) | ((start_k + iter + 1) << 32));
-                                    loop bi:1000 = then_tgt .. b_end [
-                                        out_idx = tape_copy_4!(out_tape, out_idx, tape_ptr, bi);
-                                    ]
-                                ]
-                                out_idx = tape_set_4!(out_tape, out_idx, 1 | (l_var << 16), -1, start_k + tc, (start_k + tc) | ((start_k + tc + 1) << 32));
-                                loop skip_i:10 = b_end .. (latch_i + 1) [
-                                    index_map@[skip_i] = out_idx;
-                                ]
-                                in_idx = latch_i + 1;
-                            ]
+                            func_desc@[2] = cur_max + ((tc - 1) * span);
+                            out_idx = tape_set_4!(out_tape, out_idx, 1 | (l_var << 16), -1, start_k + tc, (start_k + tc) | ((start_k + tc + 1) << 32));
+                            in_idx = latch_i + 1;
                         ]
                     ]
                 ]
             ]
-            if (unrolled == 0) [
+            pick unrolled == 0 [
                 index_map@[in_idx] = out_idx;
                 out_idx = tape_copy_4!(out_tape, out_idx, tape_ptr, in_idx);
                 in_idx = in_idx + 1;

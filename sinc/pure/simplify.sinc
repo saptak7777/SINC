@@ -6,62 +6,48 @@
 const SIMP_INT_MIN = 9223372036854775808;
 
 fn simp_fold_eval!(opcode, aux, a, b) [
-    if (opcode == 12) [ // NEG
+    pick opcode == 12 [ // NEG
         ret -a;
     ]
-    if (opcode == 5) [ // CMP
-        if (aux == 0) [
-            ret (a == b);
-        ]
-        if (aux == 1) [
-            ret (a != b);
-        ]
-        if (aux == 2) [
-            ret (a < b);
-        ]
-        ret (a > b);
+    pick opcode == 5 [ // CMP
+        ret pick (a > b) [
+            (a == b) [ aux == 0 ]
+            (a != b) [ aux == 1 ]
+            (a < b)  [ aux == 2 ]
+        ];
     ]
-    if (aux == 0) [ // BIN_ADD
-        ret a + b;
-    ]
-    if (aux == 1) [ // BIN_SUB
-        ret a - b;
-    ]
-    if (aux == 2) [ // BIN_MUL
-        ret a * b;
-    ]
-    if (aux == 3) [ // BIN_DIV
-        if (b == 0) [
+    pick aux == 3 [ // BIN_DIV
+        pick b == 0 [
             sys_exit!(1);
         ]
         ret a / b;
     ]
-    if (aux == 4) [ // BIN_AND
-        ret a & b;
+    pick aux < 7 [
+        ret pick (a ^ b) [
+            (a + b) [ aux == 0 ]
+            (a - b) [ aux == 1 ]
+            (a * b) [ aux == 2 ]
+            (a & b) [ aux == 4 ]
+            (a | b) [ aux == 5 ]
+        ];
     ]
-    if (aux == 5) [ // BIN_OR
-        ret a | b;
-    ]
-    if (aux == 6) [ // BIN_XOR
-        ret a ^ b;
-    ]
-    if ((b < 0) | (b > 63)) [
+    pick (b < 0) | (b > 63) [
         sys_exit!(16);
     ]
-    if (aux == 7) [
+    pick aux == 7 [
         ret a << b;
     ]
     ret a >> b;
 ]
 
 fn simp_resolve_alias!(src, def_off, tape_ptr, last_branch) [
-    if (src != 4294967295) [
+    pick src != 4294967295 [
         d_off = def_off@[src];
-        if ((d_off != 4294967295) & (d_off > last_branch)) [
+        pick (d_off != 4294967295) & (d_off > last_branch) [
             dw0 = tape_ptr@[d_off];
-            if (((dw0 & 255) == 9) & (((dw0 >> 32) & 3) != 3)) [ // IR_OP_UPDATE
+            pick ((dw0 & 255) == 9) & (((dw0 >> 32) & 3) != 3) [ // IR_OP_UPDATE
                 root = tape_ptr@[(d_off + 1)] & 4294967295;
-                if ((def_off@[root] == 4294967295) | (!(def_off@[root] > d_off))) [
+                pick (def_off@[root] == 4294967295) | (!(def_off@[root] > d_off)) [
                     ret root;
                 ]
             ]
@@ -71,10 +57,10 @@ fn simp_resolve_alias!(src, def_off, tape_ptr, last_branch) [
 ]
 
 fn simp_read_const!(r, def_off, tape_ptr) [
-    if (r != 4294967295) [
+    pick r != 4294967295 [
         d_off = def_off@[r];
-        if (d_off != 4294967295) [
-            if (((tape_ptr@[d_off] & 255) == 1) & (tape_ptr@[(d_off + 3)] != -1)) [
+        pick d_off != 4294967295 [
+            pick ((tape_ptr@[d_off] & 255) == 1) & (tape_ptr@[(d_off + 3)] != -1) [
                 ret tape_ptr@[(d_off + 2)];
             ]
         ]
@@ -112,24 +98,24 @@ fn ir_simplify!(func, global_scratch_tape) [
         src1   = w1 & 4294967295;
         src2   = (w1 >> 32) & 4294967295;
 
-        if (opcode != 0) [
+        pick opcode != 0 [
             // Branch boundary updates & forward constant branch elimination
-            if ((opcode == 10) | (opcode == 11)) [
+            pick (opcode == 10) | (opcode == 11) [
                 last_branch = offset;
-                if (opcode == 11) [
+                pick opcode == 11 [
                     w2 = tape_ptr@[(offset + 2)];
                     then_tgt = w2 & 4294967295;
                     else_tgt = (w2 >> 32) & 4294967295;
-                    if ((then_tgt > idx) & (else_tgt > idx)) [
+                    pick (then_tgt > idx) & (else_tgt > idx) [
                         c_val = simp_read_const!(src1, def_off, tape_ptr);
-                        if (c_val != SIMP_INT_MIN) [
+                        pick c_val != SIMP_INT_MIN [
                             tgt = else_tgt;
-                            if (c_val != 0) [
+                            pick c_val != 0 [
                                 tgt = then_tgt;
                             ]
                             new_op  = 0;
                             new_tgt = 0;
-                            if (tgt != (idx + 1)) [
+                            pick tgt != (idx + 1) [
                                 new_op  = IR_OP_BR | (65535 << 16);
                                 new_tgt = tgt;
                             ]
@@ -147,26 +133,26 @@ fn ir_simplify!(func, global_scratch_tape) [
             orig_src2 = src2;
             src1 = simp_resolve_alias!(src1, def_off, tape_ptr, last_branch);
             src2 = simp_resolve_alias!(src2, def_off, tape_ptr, last_branch);
-            if ((src1 != orig_src1) | (src2 != orig_src2)) [
+            pick (src1 != orig_src1) | (src2 != orig_src2) [
                 tape_ptr@[(offset + 1)] = (src1 & 4294967295) | (src2 << 32);
             ]
 
             // Record physical definition offset on the tape (exclude STORE_IND rhs_val slot)
-            if ((dst != 65535) & (opcode != 7)) [
+            pick (dst != 65535) & (opcode != 7) [
                 def_off@[dst] = offset;
             ]
 
             // Unified constant evaluation & interval refinement gateway
-            if ((opcode == 4) | (opcode == 5) | (opcode == 12)) [
+            pick (opcode == 4) | (opcode == 5) | (opcode == 12) [
                 a_val = simp_read_const!(src1, def_off, tape_ptr);
                 b_val = simp_read_const!(src2, def_off, tape_ptr);
                 can_fold = (a_val != SIMP_INT_MIN) & ((opcode == 12) | (b_val != SIMP_INT_MIN));
-                if (can_fold != 0) [
+                pick can_fold != 0 [
                     simp_rewrite_const!(tape_ptr, offset, dst, simp_fold_eval!(opcode, aux, a_val, b_val));
-                ] else [
+                ], _ [
                     handled = 0;
-                    if (opcode == 4) [
-                        if ((b_val == SIMP_INT_MIN) & (a_val != SIMP_INT_MIN) & ((aux == 0) | (aux == 2) | (aux == 4) | (aux == 5) | (aux == 6))) [
+                    pick opcode == 4 [
+                        pick (b_val == SIMP_INT_MIN) & (a_val != SIMP_INT_MIN) & (((MASK_COMMUTATIVE_BIN >> aux) & 1) != 0) [
                             b_val  = a_val;
                             a_val  = SIMP_INT_MIN;
                             old_s1 = src1;
@@ -177,7 +163,7 @@ fn ir_simplify!(func, global_scratch_tape) [
                         is_id_zero = ((aux == 0) | (aux == 5) | (aux == 6)) & (b_val == 0);
                         is_id_one  = ((aux == 2) | (aux == 3)) & (b_val == 1);
                         is_id_self = (b_val == SIMP_INT_MIN) & (src1 == src2) & ((aux == 4) | (aux == 5));
-                        if (is_id_zero | is_id_one | is_id_self) [
+                        pick is_id_zero | is_id_one | is_id_self [
                             tape_ptr@[offset]       = 9 | (dst << 16) | (tape_ptr@[offset] & (65535 << 32));
                             tape_ptr@[(offset + 1)] = src1 | (-1 << 32);
                             tape_ptr@[(offset + 2)] = 0;
@@ -185,24 +171,24 @@ fn ir_simplify!(func, global_scratch_tape) [
                         ]
                         is_zero_self  = (b_val == SIMP_INT_MIN) & (src1 == src2) & ((aux == 6) | (aux == 1));
                         is_zero_const = ((aux == 2) | (aux == 4)) & ((a_val == 0) | (b_val == 0));
-                        if ((handled == 0) & (is_zero_self | is_zero_const)) [
+                        pick (handled == 0) & (is_zero_self | is_zero_const) [
                             simp_rewrite_const!(tape_ptr, offset, dst, 0);
                             handled = 1;
                         ]
 
 
-                        if ((handled == 0) & (aux == 2) & (b_val > 1) & ((b_val & (b_val - 1)) == 0)) [
-                            if (b_val == 2) [
+                        pick (handled == 0) & (aux == 2) & (b_val > 1) & ((b_val & (b_val - 1)) == 0) [
+                            pick b_val == 2 [
                                 aux = 0;
                                 src2 = src1;
                                 b_val = SIMP_INT_MIN;
                                 tape_ptr@[offset]       = 4 | (dst << 16) | (w0 & (65535 << 32));
                                 tape_ptr@[(offset + 1)] = src1 | (src1 << 32);
-                            ] else [
+                            ], _ [
                                 k = 0;
                                 pv = b_val;
                                 loop si:64 = 0 .. 64 [
-                                    if (pv > 1) [
+                                    pick pv > 1 [
                                         pv = pv >> 1;
                                         k = k + 1;
                                     ]
@@ -214,41 +200,38 @@ fn ir_simplify!(func, global_scratch_tape) [
                         ]
 
                         // Continuous Interval Flow (Word 3 Refinement Propagation)
-                        if ((handled == 0) & (aux == 4) & (b_val > 0) & (b_val < 1073741824)) [ // BIN_AND
+                        pick (handled == 0) & (aux == 4) & (b_val > 0) & (b_val < 1073741824) [ // BIN_AND
                             tape_ptr@[(offset + 3)] = (b_val + 1) << 32;
                         ]
-                        if ((handled == 0) & (aux == 3) & (b_val != SIMP_INT_MIN) & (b_val != 0) & (b_val != -1)) [
-                            tape_ptr@[offset] = tape_ptr@[offset] | FLAG_SAFE_SPEC;
-                        ]
                     ]
-                    if ((handled == 0) & (src2 != 4294967295) & (((opcode == 4) & ((aux == 0) | (aux == 1))) | (opcode == 5))) [
+                    pick (handled == 0) & (src2 != 4294967295) & (((opcode == 4) & ((aux == 0) | (aux == 1))) | (opcode == 5)) [
                         d1 = def_off@[src1];
                         d2 = def_off@[src2];
-                        if ((d1 != 4294967295) & (d2 != 4294967295)) [
-                            if (((d1 > last_branch) | ((tape_ptr@[d1] & 255) == 1)) & ((d2 > last_branch) | ((tape_ptr@[d2] & 255) == 1))) [
+                        pick (d1 != 4294967295) & (d2 != 4294967295) [
+                            pick ((d1 > last_branch) | ((tape_ptr@[d1] & 255) == 1)) & ((d2 > last_branch) | ((tape_ptr@[d2] & 255) == 1)) [
                                 r1  = tape_ptr@[(d1 + 3)];
                                 r2  = tape_ptr@[(d2 + 3)];
                                 lo1 = r1 & 4294967295;
                                 hi1 = (r1 >> 32) & 4294967295;
                                 lo2 = r2 & 4294967295;
                                 hi2 = (r2 >> 32) & 4294967295;
-                                if ((hi1 > lo1) & (hi2 > lo2)) [
-                                    if ((opcode == 4) & (aux == 0) & ((hi1 + hi2) < 1073741825)) [
+                                pick (hi1 > lo1) & (hi2 > lo2) [
+                                    pick (opcode == 4) & (aux == 0) & ((hi1 + hi2) < 1073741825) [
                                         tape_ptr@[(offset + 3)] = (lo1 + lo2) | ((hi1 + hi2 - 1) << 32);
                                     ]
-                                    if ((opcode == 4) & (aux == 1) & (lo1 > (hi2 - 2))) [
+                                    pick (opcode == 4) & (aux == 1) & (lo1 > (hi2 - 2)) [
                                         tape_ptr@[(offset + 3)] = ((lo1 - hi2) + 1) | ((hi1 - lo2) << 32);
                                     ]
-                                    if (opcode == 5) [
-                                        if (aux < 2) [
-                                            if ((hi1 < (lo2 + 1)) | (hi2 < (lo1 + 1))) [
+                                    pick opcode == 5 [
+                                        pick aux < 2 [
+                                            pick (hi1 < (lo2 + 1)) | (hi2 < (lo1 + 1)) [
                                                 simp_rewrite_const!(tape_ptr, offset, dst, aux);
                                                 handled = 1;
                                             ]
-                                        ] else [
+                                        ], _ [
                                             c1 = simp_fold_eval!(5, aux, lo1, hi2 - 1);
                                             c2 = simp_fold_eval!(5, aux, hi1 - 1, lo2);
-                                            if (c1 == c2) [
+                                            pick c1 == c2 [
                                                 simp_rewrite_const!(tape_ptr, offset, dst, c1);
                                                 handled = 1;
                                             ]
@@ -258,8 +241,8 @@ fn ir_simplify!(func, global_scratch_tape) [
                             ]
                         ]
                     ]
-                    if ((handled == 0) & ((opcode == 4) | (opcode == 5)) & ((((w0 >> 32) & 65535) != 1) | ((aux == 7) | (aux == 8)))) [
-                        if ((b_val > -2147483649) & (b_val < 2147483648)) [
+                    pick (handled == 0) & ((opcode == 4) | (opcode == 5)) & ((((w0 >> 32) & 65535) != 1) | ((aux == 7) | (aux == 8))) [
+                        pick (b_val > -2147483649) & (b_val < 2147483648) [
                             tape_ptr@[offset] = tape_ptr@[offset] | (2 << 56);
                             tape_ptr@[(offset + 2)] = b_val;
                         ]

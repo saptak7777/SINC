@@ -20,12 +20,12 @@ fn word_extract_u32(val, dword_idx) [
 ]
 
 fn char_is_printable(byte_val) [
-    if ((byte_val > 31) & (byte_val < 127)) [ ret 1; ]
+    pick (byte_val > 31) & (byte_val < 127) [ ret 1; ]
     ret 0;
 ]
 
 fn hex_nibble_to_ascii(nibble) [
     n = nibble & 15;
-    if (n < 10) [ ret 48 + n; ] // '0' .. '9'
+    pick n < 10 [ ret 48 + n; ] // '0' .. '9'
     ret 65 + (n - 10);          // 'A' .. 'F'
 ]

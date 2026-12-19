@@ -3,13 +3,6 @@
 // SINC Compiler: Single-Block Leaf Function Inliner
 // ==========================================
 
-fn inline_remap_reg!(reg, running_max) [
-    if ((reg == 4294967295) | (reg < 0)) [
-        ret 4294967295;
-    ]
-    ret running_max + reg;
-]
-
 fn ir_inline!(arena, caller_desc, func_by_sym, global_scratch_tape) [
     c_tape      = caller_desc@[0];
     c_len       = caller_desc@[1];
@@ -27,12 +20,12 @@ fn ir_inline!(arena, caller_desc, func_by_sym, global_scratch_tape) [
         w2 = c_tape@[(off + 2)];
 
         inlined = 0;
-        if (((w0 & 255) == 3) & (((w0 >> 48) & 255) < 2)) [
+        pick ((w0 & 255) == 3) & (((w0 >> 48) & 255) < 2) [
             w_idx = w2 * 3;
             c_desc = func_by_sym@[call_table@[w_idx]];
-            if (c_desc != 0) [
+            pick c_desc != 0 [
                 callee_len = c_desc@[1];
-                if ((callee_len != 0) & (((c_desc@[12] >> 24) & 1) == 1) & (caller_desc@[8] != c_desc@[8])) [
+                pick (callee_len != 0) & (((c_desc@[12] >> 24) & 1) == 1) & (caller_desc@[8] != c_desc@[8]) [
                     callee_tape = c_desc@[0];
                     c_max = c_desc@[2];
                     argc = call_table@[(w_idx + 1)] & 4294967295;
@@ -49,27 +42,14 @@ fn ir_inline!(arena, caller_desc, func_by_sym, global_scratch_tape) [
                         b_off = b_idx * 4;
                         bw0 = callee_tape@[b_off];
                         bop = bw0 & 255;
-                        if (bop != 0) [
-                            bw1 = callee_tape@[(b_off + 1)];
-                            bsrc1 = bw1 & 4294967295;
-                            o_off = out_idx * 4;
-                            if (bop == 8) [
-                                rm_ret = inline_remap_reg!(bsrc1, r_max);
-                                if ((call_dst != 65535) & (rm_ret != 4294967295)) [
-                                    out_idx = tape_set_4!(func_tape, out_idx, 9 | (call_dst << 16), rm_ret | (-1 << 32), 0, callee_tape@[(b_off + 3)]);
-                                ]
-                            ] else [
-                                raw_dst = (bw0 >> 16) & 65535;
-                                rm_dst = inline_remap_reg!(raw_dst, r_max);
-                                func_tape@[o_off] = (bw0 & -4294901761) | (rm_dst << 16);
-                                rm_s1 = inline_remap_reg!(bsrc1, r_max);
-                                raw_s2 = (bw1 >> 32) & 4294967295;
-                                rm_s2 = inline_remap_reg!(raw_s2, r_max);
-                                func_tape@[(o_off + 1)] = (rm_s1 & 4294967295) | (rm_s2 << 32);
-                                func_tape@[(o_off + 2)] = callee_tape@[(b_off + 2)];
-                                func_tape@[(o_off + 3)] = callee_tape@[(b_off + 3)];
-                                out_idx = out_idx + 1;
+                        pick bop == 8 [
+                            bsrc1 = callee_tape@[(b_off + 1)] & 4294967295;
+                            pick (call_dst != 65535) & (bsrc1 < 65535) [
+                                ret_w1 = (bsrc1 + r_max) | (-1 << 32);
+                                out_idx = tape_set_4!(func_tape, out_idx, 9 | (call_dst << 16), ret_w1, 0, callee_tape@[(b_off + 3)]);
                             ]
+                        ], _ [
+                            out_idx = tape_copy_remap_4!(func_tape, out_idx, callee_tape, b_idx, -1, r_max);
                         ]
                     ]
                     inlined = 1;
@@ -77,14 +57,14 @@ fn ir_inline!(arena, caller_desc, func_by_sym, global_scratch_tape) [
                 ]
             ]
         ]
-        if (inlined == 0) [
-            if ((w0 & 255) == 3) [
+        pick inlined == 0 [
+            pick (w0 & 255) == 3 [
                 rem_calls = rem_calls + 1;
             ]
             out_idx = tape_copy_4!(func_tape, out_idx, c_tape, c_idx);
         ]
     ]
-    if ((rem_calls == 0) & (((caller_desc@[12] >> 25) & 1) == 0)) [
+    pick (rem_calls == 0) & (((caller_desc@[12] >> 25) & 1) == 0) [
         caller_desc@[12] = caller_desc@[12] | (1 << 24);
     ]
     ret tape_commit!(arena, caller_desc, func_tape, out_idx, c_len, inlined_any, idx_map, 0, 0);

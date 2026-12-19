@@ -1,0 +1,11 @@
+// COMPILE_ERROR: 14
+extern fn mmap!();
+
+fn f!(h:8@, i) [
+    ret pick 0 [ h@[i~] [ i < 8 ] ];
+]
+
+fn main!() [
+    ret 0;
+]
+

@@ -11,7 +11,7 @@ const SYM_VAL  = 3; // Unique integer ID
 fn sym_init!(arena, capacity) [
     // 4 words per slot, capacity * 4 total words
     table = arena_alloc_words!(arena, capacity * 4);
-    if (table == 0) [
+    pick table == 0 [
         ret 0;
     ]
 
@@ -28,7 +28,7 @@ fn sym_intern!(table, capacity, slice, hash, count) [
     // 1. Fail-Fast Load Factor Guard (80% full)
     current_count = count@[0];
     limit = (capacity * 8) / 10;
-    if (current_count > limit) [
+    pick current_count > limit [
         sys_exit!(3);
     ]
 
@@ -42,7 +42,7 @@ fn sym_intern!(table, capacity, slice, hash, count) [
         slot_hash = slot_ptr.SYM_HASH;
 
         // Condition A: Empty Slot
-        if (slot_hash == 0) [
+        pick slot_hash == 0 [
             slot_ptr.SYM_HASH = hash;
             
             ptr_val = slice.SLICE_PTR;
@@ -57,11 +57,11 @@ fn sym_intern!(table, capacity, slice, hash, count) [
         ]
 
         // Condition B: Match
-        if (slot_hash == hash) [
+        pick slot_hash == hash [
             // Skip SYM_HASH offset (8 bytes) to cast the rest as a slice pointer
             slot_slice_ptr = slot_ptr + 8;
             is_match = slice_eq!(slice, slot_slice_ptr);
-            if (is_match == 1) [
+            pick is_match == 1 [
                 ret slot_ptr.SYM_VAL;
             ]
         ]

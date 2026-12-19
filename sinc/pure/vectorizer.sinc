@@ -7,22 +7,19 @@
 const MASK_VEC_BODY_OP = 660; // LOAD_IND(2) | BIN(4) | STORE_IND(7) | UPDATE(9)
 
 fn vec_remap(r, acc_v, z_acc, loop_var, z_iv, allow_iv) [
-    if (r == acc_v) [
-        ret z_acc;
-    ]
-    if ((allow_iv != 0) & (r == loop_var)) [
-        ret z_iv;
-    ]
-    ret r;
+    ret pick r [
+        z_acc [ r == acc_v ]
+        z_iv  [ (allow_iv != 0) & (r == loop_var) ]
+    ];
 ]
 
 fn ir_vectorizer!(func_desc, tape_ptr, header_idx, latch_idx, hoist_target, max_reg, vec_scratch, loop_latches) [
-    if (latch_idx < 6) [
+    pick latch_idx < 6 [
         ret 0;
     ]
     w3_hi = tape_ptr@[(latch_idx * 4 + 3)] >> 32;
     body_end = latch_idx - 4;
-    if ((w3_hi < 9) | ((w3_hi & 7) != 0) | (tape_ptr@[(body_end * 4 + 2)] != 1)) [
+    pick (w3_hi < 9) | ((w3_hi & 7) != 0) | (tape_ptr@[(body_end * 4 + 2)] != 1) [
         ret 0;
     ]
 
@@ -42,50 +39,50 @@ fn ir_vectorizer!(func_desc, tape_ptr, header_idx, latch_idx, hoist_target, max_
 
     // 1. Unified Loop Body Analysis: Purity, IV/Accumulator Discovery & Use-Def Tracking
     loop bi:1000 = header_idx .. body_end [
-        if (hoist_target@[bi] == 4294967295) [
+        pick hoist_target@[bi] == 4294967295 [
             bi_off = bi * 4;
             bw0 = tape_ptr@[bi_off];
             b_op = bw0 & 255;
-            if (b_op > 1) [
+            pick b_op > 1 [
                 b_dst = (bw0 >> 16) & 65535;
                 b_sc = (bw0 >> 8) & 255;
-                if ((((bw0 >> 48) & 255) > 2) | (((MASK_VEC_BODY_OP >> b_op) & 1) == 0)) [
+                pick (((bw0 >> 48) & 255) > 2) | (((MASK_VEC_BODY_OP >> b_op) & 1) == 0) [
                     has_branch = 1;
                 ]
                 bw1 = tape_ptr@[(bi_off + 1)];
                 s2 = (bw1 >> 32) & 4294967295;
                 loop oi:2 = 0 .. 2 [
                     bs = (bw1 >> (oi * 32)) & 4294967295;
-                    if (bs != 4294967295) [
-                        if (defined_in_body@[bs] == 0) [
+                    pick bs != 4294967295 [
+                        pick defined_in_body@[bs] == 0 [
                             used_before_def@[bs] = 1;
                         ]
                     ]
                 ]
-                if ((b_op == 7) & (defined_in_body@[b_dst] == 0)) [
+                pick (b_op == 7) & (defined_in_body@[b_dst] == 0) [
                     used_before_def@[b_dst] = 1;
                 ]
-                if ((b_dst != 65535) & (b_dst != loop_var) & (b_op != 7)) [
-                    if ((used_before_def@[b_dst] == 1) | ((b_op == 9) & (b_sc == 1) & (defined_in_body@[b_dst] == 0))) [
-                        if (acc_v == 65535) [
+                pick (b_dst != 65535) & (b_dst != loop_var) & (b_op != 7) [
+                    pick (used_before_def@[b_dst] == 1) | ((b_op == 9) & (b_sc == 1) & (defined_in_body@[b_dst] == 0)) [
+                        pick acc_v == 65535 [
                             acc_v = b_dst;
                         ]
-                        if (b_dst != acc_v) [
+                        pick b_dst != acc_v [
                             has_branch = 1;
                         ]
                     ]
                     defined_in_body@[b_dst] = 1;
                 ]
-                if ((b_op == 2) | (b_op == 7)) [
-                    if ((s2 != loop_var) | (b_sc != 8) | ((b_op == 7) & (((bw0 >> 58) & 1) == 0))) [
+                pick (b_op == 2) | (b_op == 7) [
+                    pick (s2 != loop_var) | (b_sc != 8) | ((b_op == 7) & (((bw0 >> 58) & 1) == 0)) [
                         has_branch = 1;
                     ]
-                    if (b_op == 7) [
+                    pick b_op == 7 [
                         has_stores = 1;
                     ]
                 ]
-                if (b_op == 4) [
-                    if ((b_sc == 3) | (b_sc > 8)) [
+                pick b_op == 4 [
+                    pick (b_sc == 3) | (b_sc > 8) [
                         has_branch = 1;
                     ]
                 ]
@@ -94,7 +91,7 @@ fn ir_vectorizer!(func_desc, tape_ptr, header_idx, latch_idx, hoist_target, max_
     ]
 
     // 2. Positive Reduction Closure Check (Prefix / Geometric / Escape Rejection)
-    if ((has_branch == 0) & (acc_v != 65535)) [
+    pick (has_branch == 0) & (acc_v != 65535) [
         loop zi:10000000 = 0 .. (max_reg + 1) [
             used_before_def@[zi] = 0;
         ]
@@ -102,32 +99,30 @@ fn ir_vectorizer!(func_desc, tape_ptr, header_idx, latch_idx, hoist_target, max_
         loop ci:1000 = header_idx .. body_end [
             cw0 = tape_ptr@[(ci * 4)];
             c_op = cw0 & 255;
-            if ((hoist_target@[ci] == 4294967295) & (c_op > 1)) [
+            pick (hoist_target@[ci] == 4294967295) & (c_op > 1) [
                 c_dst = (cw0 >> 16) & 65535;
                 cw1 = tape_ptr@[(ci * 4 + 1)];
                 cs1 = cw1 & 4294967295;
                 cs2 = (cw1 >> 32) & 4294967295;
                 m1 = (cs1 != 4294967295) & used_before_def@[(cs1 * (cs1 < (max_reg + 1)))];
-                m2 = (cs2 != 4294967295) & (((cw0 >> 56) & 2) == 0) & used_before_def@[(cs2 * (cs2 < (max_reg + 1)))];
+                m2 = (cs2 != 4294967295) & used_before_def@[(cs2 * (cs2 < (max_reg + 1)))];
                 md = (c_op == 7) & used_before_def@[(c_dst * (c_dst < (max_reg + 1)))];
                 ok_red = (c_op == 4) & (m1 != m2) & ((((cw0 >> 8) & 255) == 0) | ((((cw0 >> 8) & 255) == 1) & (m2 == 0)));
-                if (ok_red != 0) [
+                pick ok_red != 0 [
                     used_before_def@[c_dst] = 1;
-                ] else [
-                    if ((((m1 | m2 | md) != 0) & (!((c_op == 9) & (c_dst == acc_v) & (m1 != 0)))) | ((c_op == 9) & (c_dst == acc_v) & (m1 == 0))) [
-                        ret 0;
-                    ]
+                ], (((m1 | m2 | md) != 0) & (!((c_op == 9) & (c_dst == acc_v) & (m1 != 0)))) | ((c_op == 9) & (c_dst == acc_v) & (m1 == 0)) [
+                    ret 0;
                 ]
             ]
         ]
     ]
 
     // 3. AVX-512 Role Stamping & Loop-Local Reduction Splitting
-    if ((has_branch == 0) & ((acc_v != 65535) | (has_stores == 1))) [
+    pick (has_branch == 0) & ((acc_v != 65535) | (has_stores == 1)) [
         z_iv = func_desc@[2];
         func_desc@[2] = z_iv + 1;
         z_acc = 0;
-        if (acc_v != 65535) [
+        pick acc_v != 65535 [
             z_acc = func_desc@[2];
             func_desc@[2] = z_acc + 1;
             loop_latches@[latch_idx] = loop_latches@[latch_idx] | ((acc_v | (z_acc << 16)) << 32);
@@ -139,12 +134,12 @@ fn ir_vectorizer!(func_desc, tape_ptr, header_idx, latch_idx, hoist_target, max_
             vb_w0 = tape_ptr@[vbi_off];
             vb_op = vb_w0 & 255;
             vb_dst = (vb_w0 >> 16) & 65535;
-            if ((hoist_target@[vbi] == 4294967295) & (((vb_w0 >> 56) & 2) != 0)) [
+            pick (hoist_target@[vbi] == 4294967295) & (((vb_w0 >> 56) & 2) != 0) [
                 hoist_target@[vbi] = header_idx;
                 tape_ptr@[vbi_off] = vb_w0 | (ROLE_VEC_8LANE << 32);
             ]
-            if ((hoist_target@[vbi] == 4294967295) & (vb_op != 0)) [
-                if (vb_dst != 65535) [
+            pick hoist_target@[vbi] == 4294967295 [
+                pick vb_dst != 65535 [
                     new_dst = vec_remap(vb_dst, acc_v, z_acc, loop_var, z_iv, 1);
                     tape_ptr@[vbi_off] = (vb_w0 & -4294901761) | (new_dst << 16) | (ROLE_VEC_8LANE << 32);
                 ]
@@ -153,10 +148,7 @@ fn ir_vectorizer!(func_desc, tape_ptr, header_idx, latch_idx, hoist_target, max_
                 vs2     = (vb_w1 >> 32) & 4294967295;
                 not_mem = (vb_op != 2) & (vb_op != 7);
                 ns1     = vec_remap(vs1, acc_v, z_acc, loop_var, z_iv, not_mem);
-                ns2     = vs2;
-                if (((vb_w0 >> 56) & 2) == 0) [
-                    ns2 = vec_remap(vs2, acc_v, z_acc, loop_var, z_iv, not_mem);
-                ]
+                ns2     = vec_remap(vs2, acc_v, z_acc, loop_var, z_iv, not_mem);
                 tape_ptr@[(vbi_off + 1)] = ns1 | (ns2 << 32);
             ]
         ]

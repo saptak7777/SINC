@@ -13,9 +13,7 @@ fn bench_hash_probe!() [
         idx = key;
         loop step:8 = 0 .. 8 [
             curr = table@[idx];
-            if (curr == key) [
-                hits = hits + 1;
-            ]
+            hits = pick hits [ hits + 1 [ curr == key ] ];
             idx = (idx + step * 2 + 1) & 65535;
         ]
     ]

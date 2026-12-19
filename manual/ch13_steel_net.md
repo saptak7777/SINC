@@ -1,6 +1,6 @@
 # Chapter 13: The `steel_net` Engine *(Roadmap Pattern)*
 
-> **Status on `v0.0.3`:** `steel_net` is a **planned standard-library module on the roadmap** (`steel/` on `v0.0.3` includes `arena`, `slice`, `hash`, `sym_table`, `vec`, `bitset`, `os_linux`, `sys`, `stream`, `elf_packager`, `obj_packager`, and `mtlc`, with no `steel_net.sinc` module yet). The patterns below compile today using built-in **Constant Lenses** and **`:N@` handles**.
+> **Status on `v0.0.4`:** `steel_net` is a **planned standard-library module on the roadmap** (`steel/` on `v0.0.4` includes `arena`, `slice`, `hash`, `sym_table`, `vec`, `bitset`, `os_linux`, `sys`, `stream`, `elf_packager`, `obj_packager`, and `mtlc`, with no `steel_net.sinc` module yet). The patterns below compile today using built-in **Constant Lenses** and **`:N@` handles**.
 
 Network packet headers can be read directly in SINC without copying buffers:
 

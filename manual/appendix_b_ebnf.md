@@ -4,7 +4,7 @@ SINC compiles in a single pass directly from tokens to a flat 32-byte IR quad ta
 
 ---
 
-## Lexical Grammar (`7` Keywords)
+## Lexical Grammar (`6` Keywords)
 
 Identifiers carry optional `:N` bounds, `:N@` handle markers, and trailing `!` effect suffixes ([lexer.sinc](file:///home/saptak/Projects/SINC/sinc/data/lexer.sinc)):
 
@@ -14,7 +14,7 @@ Letter         ::= [a-zA-Z] | "_"
 IdentStart     ::= Letter
 IdentChar      ::= Letter | Digit | "!"
 BoundSuffix    ::= ":" Digit+ "@"?
-Keyword        ::= "const" | "extern" | "fn" | "if" | "else" | "loop" | "ret"
+Keyword        ::= "const" | "extern" | "fn" | "loop" | "pick" | "ret"
 
 IntLiteral     ::= Digit+
 Identifier     ::= IdentStart IdentChar* BoundSuffix?   (* excluding Keyword *)
@@ -36,14 +36,14 @@ ParamList      ::= (Identifier ("," Identifier)*)?
 ### Statements
 ```ebnf
 Block          ::= "[" Stmt* "]"
-Stmt           ::= ReturnStmt | IfStmt | LoopStmt | AssignOrExprStmt
+Stmt           ::= ReturnStmt | PickStmt | LoopStmt | AssignOrExprStmt
 
 ReturnStmt     ::= "ret" Expr ";"
-IfStmt         ::= "if" Expr Block ("else" (IfStmt | Block))?
+PickStmt       ::= "pick" Expr Block ("," Expr Block)* ("," "_" Block)?
 LoopStmt       ::= "loop" Identifier ("=" Expr ".." Expr)? Block
 AssignOrExprStmt ::= Expr ("=" Expr)? ";"
 ```
-*(In `v0.0.3`, `loop` headers do not take outer parentheses: write `loop i:64 = 0 .. n [ ... ]`.)*
+*(Loops and `pick` arms use `=` / `..` / `[ ... ]` directly without mandatory outer parentheses around conditions. Statement `pick` chains arms with `,` using a single `[ ... ]` block.)*
 
 ### Expressions
 ```ebnf
@@ -51,6 +51,7 @@ Expr           ::= PrimaryExpr (BinaryOp Expr | PostfixOp)*
 
 PrimaryExpr    ::= IntLiteral
                  | Identifier ("(" (Expr ("," Expr)*)? ")")?
+                 | "pick" Expr "[" (Expr "[" Expr "]")+ "]"
                  | "-" Expr
                  | "!" Expr
                  | "(" Expr ")"

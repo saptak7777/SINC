@@ -9,7 +9,7 @@ const SLICE_LEN = 1; // The number of bytes
 fn slice_new!(arena, raw_ptr, len) [
     // Allocate 2 words (16 bytes)
     slice = arena_alloc_words!(arena, 2);
-    if (slice == 0) [
+    pick slice == 0 [
         ret 0;
     ]
     // Store using constant lenses
@@ -22,14 +22,14 @@ fn slice_eq!(a, b) [
     // 1. Fast Path: compare lengths
     len_a = a.SLICE_LEN;
     len_b = b.SLICE_LEN;
-    if (len_a != len_b) [
+    pick len_a != len_b [
         ret 0;
     ]
 
     // 2. Pointer Path: compare pointer addresses
     ptr_a = a.SLICE_PTR;
     ptr_b = b.SLICE_PTR;
-    if (ptr_a == ptr_b) [
+    pick ptr_a == ptr_b [
         ret 1;
     ]
 
@@ -37,7 +37,7 @@ fn slice_eq!(a, b) [
     loop idx:10000000 = 0 .. len_a [
         ca = ptr_a@1[idx];
         cb = ptr_b@1[idx];
-        if (ca != cb) [
+        pick ca != cb [
             ret 0;
         ]
     ]

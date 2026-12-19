@@ -4,7 +4,7 @@
 // ==========================================
 
 fn main!(argc, argv_ptr) [
-    if (argc < 3) [
+    pick argc < 3 [
         sys_exit!(1);
     ]
 
@@ -14,12 +14,12 @@ fn main!(argc, argv_ptr) [
     out_path = get_argv!()@[2];
 
     fd_in = sys_open_read!(in_path);
-    if (fd_in < 0) [
+    pick fd_in < 0 [
         sys_exit!(2);
     ]
     src_len = sys_read!(fd_in, 536870912, 10000000);
     sys_close!(fd_in);
-    if (src_len < 0) [
+    pick src_len < 0 [
         sys_exit!(2);
     ]
 
@@ -31,7 +31,7 @@ fn main!(argc, argv_ptr) [
     out_payload = compile_core!(536870912, src_len + 8, arena);
 
     fd_out = sys_open_write!(out_path);
-    if (fd_out < 0) [
+    pick fd_out < 0 [
         sys_exit!(3);
     ]
 

@@ -9,7 +9,7 @@ fn helper(x) [
 ]
 
 fn chain_div(val, d1, d2) [
-    if (d1 == 0) [
+    pick d1 == 0 [
         ret 0;
     ]
     q1 = val / d1;

@@ -3,7 +3,7 @@
 fn compute_tail_sum(n) [
     sum = 0;
     loop i:11 = 0 .. 11 [
-        if (i > 7) [
+        pick i > 7 [
             sum = sum + i;
         ]
     ]

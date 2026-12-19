@@ -10,13 +10,14 @@ Unlike traditional C compilers that conform to the System V AMD64 ABI (passing a
 
 | Parameter Index | SINC Physical Register | System V AMD64 (Standard C) |
 | :---: | :---: | :---: |
-| **Param 0** | `%rax` | `%rdi` |
-| **Param 1** | `%rcx` | `%rsi` |
-| **Param 2** | `%rdx` | `%rdx` |
-| **Param 3** | `%rbx` | `%rcx` |
-| **Param 4** | `%rsi` | `%r8` |
-| **Param 5** | `%rdi` | `%r9` |
-| **Param 6 – 13** | `%r8` – `%r15` | Stack |
+| **Param 0** | `%rcx` | `%rdi` |
+| **Param 1** | `%rdx` | `%rsi` |
+| **Param 2** | `%rbx` | `%rdx` |
+| **Param 3** | `%rsi` | `%rcx` |
+| **Param 4** | `%rdi` | `%r8` |
+| **Param 5** | `%r8` | `%r9` |
+| **Param 6 – 9** | `%r9`, `%r13`, `%r14`, `%r15` | Stack |
+| **Param 10 – 13** | `%rax`, `%r10`, `%r11`, `%r12` | Stack |
 | **Return Value** | `%rax` | `%rax` |
 
 Return values are passed in `%rax` in both SINC and standard C. Zero-argument SINC functions return values directly to standard C without register shuffling.
@@ -45,19 +46,18 @@ $$\text{Entry Address} = \text{mmap\_base} + \text{alignment} + \text{main\_offs
 
 ### C Invocation Helpers
 
-Because SINC takes parameters in `%rax`, `%rcx`, `%rdx`, `%rbx`, calling SINC from C requires moving C arguments into SINC's registers before the `call`:
+Because SINC takes parameters in `%rcx`, `%rdx`, `%rbx`, `%rsi`, `%rdi` (`SPINE_PARAM_REGS`), calling SINC from C requires moving C arguments into SINC's registers before the `call`:
 
 ```c
 // Invocation macro: 1 argument
 static inline int64_t call_sinc_1(void *func_ptr, int64_t arg0) {
     int64_t result;
+    register int64_t r0 __asm__("rcx") = arg0;
     __asm__ volatile (
-        "movq %1, %%rax\n\t"
         "call *%2\n\t"
-        "movq %%rax, %0\n\t"
-        : "=r"(result)
-        : "r"(arg0), "r"(func_ptr)
-        : "rax", "rcx", "rdx", "rbx", "rsi", "rdi", "r8", "r9", "r10", "r11", "memory"
+        : "=a"(result), "+r"(r0)
+        : "m"(func_ptr)
+        : "rdx", "rbx", "rsi", "rdi", "r8", "r9", "r10", "r11", "r13", "r14", "r15", "memory"
     );
     return result;
 }
@@ -65,15 +65,14 @@ static inline int64_t call_sinc_1(void *func_ptr, int64_t arg0) {
 // Invocation macro: 3 arguments (e.g. buffer pointer, length, multiplier)
 static inline int64_t call_sinc_3(void *func_ptr, int64_t a0, int64_t a1, int64_t a2) {
     int64_t result;
+    register int64_t r0 __asm__("rcx") = a0;
+    register int64_t r1 __asm__("rdx") = a1;
+    register int64_t r2 __asm__("rbx") = a2;
     __asm__ volatile (
-        "movq %1, %%rax\n\t"
-        "movq %2, %%rcx\n\t"
-        "movq %3, %%rdx\n\t"
         "call *%4\n\t"
-        "movq %%rax, %0\n\t"
-        : "=r"(result)
-        : "r"(a0), "r"(a1), "r"(a2), "r"(func_ptr)
-        : "rax", "rcx", "rdx", "rbx", "rsi", "rdi", "r8", "r9", "r10", "r11", "memory"
+        : "=a"(result), "+r"(r0), "+r"(r1), "+r"(r2)
+        : "m"(func_ptr)
+        : "rsi", "rdi", "r8", "r9", "r10", "r11", "r13", "r14", "r15", "memory"
     );
     return result;
 }
@@ -147,7 +146,7 @@ $$\text{Call Target} = \text{code\_start} - (32 \times \text{extern\_index})$$
 * **2nd `extern fn`**: calls `code_start - 64`
 * **$k$-th `extern fn`**: calls `code_start - (k \times 32)`
 
-Immediately preceding the code payload, the host reserves headroom (e.g. 256 bytes) and writes a 16-byte to 32-byte translation thunk in each slot.
+Immediately preceding the code payload, the host reserves headroom (e.g. 256 bytes) and writes a 16-byte to 32-byte translation thunk in each slot. *(Read `hdr[2]` / `hdr[3]` before writing thunks if the `.safe` 64-byte header sits directly before `code_start`, since slot `-64` overlaps bytes `0..18` of the header.)*
 
 ### Writing Bridge Thunks in C
 
@@ -157,7 +156,7 @@ Each 32-byte slot receives a tiny assembly bridge that translates SINC registers
 // Bridge Thunk for 1-argument C function: void c_callback(int64_t arg0)
 void install_thunk_1arg(char *slot, void *target_c_func) {
     int idx = 0;
-    slot[idx++] = 0x48; slot[idx++] = 0x89; slot[idx++] = 0xc7; // movq %rax, %rdi (SINC Arg 0 -> C Arg 0)
+    slot[idx++] = 0x48; slot[idx++] = 0x89; slot[idx++] = 0xcf; // movq %rcx, %rdi (SINC Arg 0 -> C Arg 0)
     slot[idx++] = 0x49; slot[idx++] = 0xbb;                     // movabs $target, %r11
     uint64_t addr = (uint64_t)target_c_func;
     for (int i = 0; i < 8; i++) {
@@ -169,8 +168,8 @@ void install_thunk_1arg(char *slot, void *target_c_func) {
 // Bridge Thunk for 2-argument C function: int64_t c_callback(int64_t a, int64_t b)
 void install_thunk_2arg(char *slot, void *target_c_func) {
     int idx = 0;
-    slot[idx++] = 0x48; slot[idx++] = 0x89; slot[idx++] = 0xc7; // movq %rax, %rdi (SINC Arg 0 -> C Arg 0)
-    slot[idx++] = 0x48; slot[idx++] = 0x89; slot[idx++] = 0xce; // movq %rcx, %rsi (SINC Arg 1 -> C Arg 1)
+    slot[idx++] = 0x48; slot[idx++] = 0x89; slot[idx++] = 0xcf; // movq %rcx, %rdi (SINC Arg 0 -> C Arg 0)
+    slot[idx++] = 0x48; slot[idx++] = 0x89; slot[idx++] = 0xd6; // movq %rdx, %rsi (SINC Arg 1 -> C Arg 1)
     slot[idx++] = 0x49; slot[idx++] = 0xbb;                     // movabs $target, %r11
     uint64_t addr = (uint64_t)target_c_func;
     for (int i = 0; i < 8; i++) {
@@ -180,7 +179,7 @@ void install_thunk_2arg(char *slot, void *target_c_func) {
 }
 ```
 
-When SINC calls `c_compute!(10, 20)`, execution jumps to `code_start - 64`, which moves `%rax` to `%rdi`, `%rcx` to `%rsi`, jumps to the C function, receives the return value in `%rax`, and returns directly to SINC!
+When SINC calls `c_compute!(10, 20)`, execution jumps to `code_start - 64`, which moves `%rcx` to `%rdi`, `%rdx` to `%rsi`, jumps to the C function, receives the return value in `%rax`, and returns directly to SINC!
 
 ---
 
@@ -272,15 +271,14 @@ extern void sinc_transform(void);
 // 2. 3-instruction hardware bridge for SINC's SPINE ABI
 static inline int64_t call_sinc_transform(void *fn, int64_t *buf, int64_t len, int64_t factor) {
     int64_t res;
+    register int64_t r0 __asm__("rcx") = (int64_t)buf;
+    register int64_t r1 __asm__("rdx") = len;
+    register int64_t r2 __asm__("rbx") = factor;
     __asm__ volatile (
-        "movq %1, %%rax\n\t"  // Arg 0 (buf)    -> %rax
-        "movq %2, %%rcx\n\t"  // Arg 1 (len)    -> %rcx
-        "movq %3, %%rdx\n\t"  // Arg 2 (factor) -> %rdx
         "call *%4\n\t"
-        "movq %%rax, %0\n\t"  // Return val     <- %rax
-        : "=r"(res)
-        : "r"(buf), "r"(len), "r"(factor), "r"(fn)
-        : "rax", "rcx", "rdx", "rbx", "rsi", "rdi", "r8", "r9", "r10", "r11", "memory"
+        : "=a"(res), "+r"(r0), "+r"(r1), "+r"(r2)
+        : "m"(fn)
+        : "rsi", "rdi", "r8", "r9", "r10", "r11", "r13", "r14", "r15", "memory"
     );
     return res;
 }

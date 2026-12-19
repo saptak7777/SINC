@@ -20,13 +20,9 @@ fn test_licm(n, inv_a, inv_b) [
     ret sum;
 ]
 
-// 3. Diamond if-else conditional update (tests ERLS flattening to CMOV select)
+// 3. Value pick conditional select (tests CMOV select lowering)
 fn test_erls_select(flag, val_a, val_b) [
-    result = val_b;
-    if (flag > 10) [
-        result = val_a + 5;
-    ]
-    ret result;
+    ret pick val_b [ val_a + 5 [ flag > 10 ] ];
 ]
 
 // 4. Small constant trip count loop (tests unroll.sinc constant unrolling)

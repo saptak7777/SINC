@@ -68,32 +68,30 @@ fn hud_render_panel_a!(buf, off_ptr, bump_bytes, heap_cap, is_fracture, is_breac
     hud_poke_char!(buf, off_ptr, 91); hud_poke_char!(buf, off_ptr, 65); hud_poke_char!(buf, off_ptr, 93);
     hud_poke_char!(buf, off_ptr, 32);
     
-    if (is_fracture != 0) [
+    pick is_fracture != 0 [
         hud_poke_char!(buf, off_ptr, 33); hud_poke_char!(buf, off_ptr, 32);
         hud_poke_char!(buf, off_ptr, 90); hud_poke_char!(buf, off_ptr, 69); hud_poke_char!(buf, off_ptr, 82);
         hud_poke_char!(buf, off_ptr, 79); hud_poke_char!(buf, off_ptr, 45); hud_poke_char!(buf, off_ptr, 66);
         hud_poke_char!(buf, off_ptr, 65); hud_poke_char!(buf, off_ptr, 83); hud_poke_char!(buf, off_ptr, 69);
-    ] else [
-        if (is_breach != 0) [
-            hud_poke_char!(buf, off_ptr, 33); hud_poke_char!(buf, off_ptr, 32);
-            hud_poke_char!(buf, off_ptr, 65); hud_poke_char!(buf, off_ptr, 82); hud_poke_char!(buf, off_ptr, 69);
-            hud_poke_char!(buf, off_ptr, 78); hud_poke_char!(buf, off_ptr, 65); hud_poke_char!(buf, off_ptr, 32);
-            hud_poke_char!(buf, off_ptr, 66); hud_poke_char!(buf, off_ptr, 82); hud_poke_char!(buf, off_ptr, 69);
-        ] else [
-            hud_poke_char!(buf, off_ptr, 91); // '['
-            used_bars = 10;
-            if (heap_cap > 0) [ used_bars = (bump_bytes * 20) / heap_cap; ]
-            if (used_bars > 20) [ used_bars = 20; ]
-            
-            loop b_idx:20 = 0 .. 20 [
-                if (b_idx < used_bars) [
-                    hud_poke_char!(buf, off_ptr, 35); // '#'
-                ] else [
-                    hud_poke_char!(buf, off_ptr, 46); // '.'
-                ]
+    ], is_breach != 0 [
+        hud_poke_char!(buf, off_ptr, 33); hud_poke_char!(buf, off_ptr, 32);
+        hud_poke_char!(buf, off_ptr, 65); hud_poke_char!(buf, off_ptr, 82); hud_poke_char!(buf, off_ptr, 69);
+        hud_poke_char!(buf, off_ptr, 78); hud_poke_char!(buf, off_ptr, 65); hud_poke_char!(buf, off_ptr, 32);
+        hud_poke_char!(buf, off_ptr, 66); hud_poke_char!(buf, off_ptr, 82); hud_poke_char!(buf, off_ptr, 69);
+    ], _ [
+        hud_poke_char!(buf, off_ptr, 91); // '['
+        used_bars = 10;
+        pick heap_cap > 0 [ used_bars = (bump_bytes * 20) / heap_cap; ]
+        pick used_bars > 20 [ used_bars = 20; ]
+
+        loop b_idx:20 = 0 .. 20 [
+            pick b_idx < used_bars [
+                hud_poke_char!(buf, off_ptr, 35); // '#'
+            ], _ [
+                hud_poke_char!(buf, off_ptr, 46); // '.'
             ]
-            hud_poke_char!(buf, off_ptr, 93); // ']'
         ]
+        hud_poke_char!(buf, off_ptr, 93); // ']'
     ]
     hud_poke_newline!(buf, off_ptr);
     ret 0;
@@ -109,9 +107,9 @@ fn hud_render_panel_b!(buf, off_ptr, reg_val) [
 
     loop i:8 = 0 .. 8 [
         b = word_extract_u8(reg_val, i);
-        if (char_is_printable(b) != 0) [
+        pick char_is_printable(b) != 0 [
             hud_poke_char!(buf, off_ptr, b);
-        ] else [
+        ], _ [
             hud_poke_char!(buf, off_ptr, 46); // '.'
         ]
     ]

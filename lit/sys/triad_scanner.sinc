@@ -16,14 +16,14 @@ fn lit_hash_triad_folder!(root_ptr, root_len, sub_word, sub_len, arena) [
     dir_path@1[dir_len] = 0;
 
     fd = sys_open_read!(dir_path);
-    if (fd < 0) [
+    pick fd < 0 [
         ret 0;
     ]
 
     dir_buf = arena_alloc_words!(arena, 2048);
     nbytes = sys_getdents!(fd, dir_buf, 16384);
     sys_close!(fd);
-    if (nbytes < 1) [
+    pick nbytes < 1 [
         ret 0;
     ]
 
@@ -38,9 +38,9 @@ fn lit_hash_triad_folder!(root_ptr, root_len, sub_word, sub_len, arena) [
     pos = 0;
 
     loop step = 0 .. 500 [
-        if (pos < nbytes) [
+        pick pos < nbytes [
             reclen = dir_buf@1[pos + 16] | (dir_buf@1[pos + 17] << 8);
-            if ((reclen < 24) | ((pos + reclen) > nbytes)) [
+            pick (reclen < 24) | ((pos + reclen) > nbytes) [
                 ret dir_acc;
             ]
 
@@ -48,38 +48,38 @@ fn lit_hash_triad_folder!(root_ptr, root_len, sub_word, sub_len, arena) [
             name_len = 0;
             finding_len = 1;
             loop nk = 0 .. 256 [
-                if (finding_len != 0) [
+                pick finding_len != 0 [
                     nc = name_ptr@1[nk];
-                    if (nc == 0) [
+                    pick nc == 0 [
                         name_len = nk;
                         finding_len = 0;
                     ]
                 ]
             ]
 
-            if (name_len > 4) [
+            pick name_len > 4 [
                 is_trg = 0;
-                if (name_ptr@1[name_len - 4] == 46) [
-                    if (name_ptr@1[name_len - 3] == 116) [
-                        if (name_ptr@1[name_len - 2] == 114) [
-                            if (name_ptr@1[name_len - 1] == 103) [
+                pick name_ptr@1[name_len - 4] == 46 [
+                    pick name_ptr@1[name_len - 3] == 116 [
+                        pick name_ptr@1[name_len - 2] == 114 [
+                            pick name_ptr@1[name_len - 1] == 103 [
                                 is_trg = 1;
                             ]
                         ]
                     ]
                 ]
 
-                if (is_trg == 1) [
+                pick is_trg == 1 [
                     loop ck = 0 .. name_len [
                         file_path@1[dir_len + 1 + ck] = name_ptr@1[ck];
                     ]
                     file_path@1[dir_len + 1 + name_len] = 0;
 
                     ffd = sys_open_read!(file_path);
-                    if (ffd > -1) [
+                    pick ffd > -1 [
                         flen = sys_read!(ffd, file_buf, 1048576);
                         sys_close!(ffd);
-                        if (flen > -1) [
+                        pick flen > -1 [
                             fh1 = hash_fnv1a_buf!(file_buf, flen);
                             fh2 = hash_fnv1a_update!(fh1, name_ptr, name_len);
                             dir_acc = dir_acc ^ fh2;

@@ -26,9 +26,9 @@ fn format_cache_path!(hash_val, out_buf) [
     loop i:16 = 0 .. 16 [
         shift = (15 - i) * 4;
         nibble = (hash_val >> shift) & 15;
-        if (nibble < 10) [
+        pick nibble < 10 [
             out_buf@1[18 + i] = 48 + nibble;
-        ] else [
+        ], _ [
             out_buf@1[18 + i] = 87 + nibble;
         ]
     ]

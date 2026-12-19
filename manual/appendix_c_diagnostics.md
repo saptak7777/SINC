@@ -17,14 +17,14 @@ echo $?
 | **`2`** | **Decl Syntax Error** | Invalid `const`/`extern` token or missing `=` / `)` syntax. | `sinc/sys/parser.sinc` |
 | **`3`** | **Block / Brace Error** | Missing closing `]` in block, or missing `;` after `const`/`extern`. | `sinc/sys/parser.sinc` |
 | **`4`** | **Parameter / Const Value** | Malformed function parameter list (`)` / identifier missing) or missing const `;`. | `sinc/sys/parser.sinc` |
-| **`5`** | **Purity Violation / Missing `ret` / `;`** | Pure `fn` calling `!` (or unknown) fn, `!` on `extern`, missing `;`, or function missing `ret`. | `sinc/pure/parser_pratt.sinc`, `sinc/sys/parser.sinc` |
+| **`5`** | **Purity Violation / Missing `ret` / `;`** | Pure `fn` calling `!` (or unknown) fn, `!` on `extern`, missing `;` (including missing `,` before bound `_ [`), or function missing `ret`. | `sinc/pure/parser_pratt.sinc`, `sinc/sys/parser.sinc` |
 | **`6`** | **Redefinition / Arity Mismatch** | Duplicate function definition or call argument count mismatch. | `sinc/sys/parser.sinc`, `sinc/pure/parser_pratt.sinc` |
-| **`7`** | **Expression / Statement Syntax** | Unexpected token in expression, invalid assignment LHS, `@scale` missing `[`, or missing lens `const`. | `sinc/sys/parser.sinc`, `sinc/pure/parser_pratt.sinc` |
-| **`8`** | **Handle Aliasing / Unbound Read** | Silent `:N@` alias (`b = a`, `b:N@ = a`, `f!(a, a)` without `~`) or reading undefined/out-of-scope variable. | `sinc/sys/parser.sinc`, `sinc/pure/parser_pratt.sinc`, `sinc/pure/parser_bindings.sinc` |
+| **`7`** | **Expression / Statement Syntax** | Unexpected token in expression, invalid assignment LHS, malformed `pick` (`pick [ ... ]`, bare `pick _ [ ... ]`, empty value `pick v [ ]`, trailing `,`, arm after `_`), `@scale` missing `[`, or missing lens `const`. | `sinc/sys/parser.sinc`, `sinc/pure/parser_pratt.sinc` |
+| **`8`** | **Handle Aliasing / Unbound Read** | Silent `:N@` alias (`b = a`, `b:N@ = a`, `f!(a, a)` without `~`) or reading undefined/out-of-scope variable (including missing `,` before unbound `_ [`). | `sinc/sys/parser.sinc`, `sinc/pure/parser_pratt.sinc`, `sinc/pure/parser_bindings.sinc` |
 | **`10`** | **No Functions Defined** | Input program defines zero functions (`func_count < 1`). | `sinc/sys/entry.sinc` |
 | **`11`** | **Function Table Overflow** | Program exceeds `1,024` function definitions. | `sinc/sys/entry.sinc` |
 | **`12`** | **Code Buffer Overflow** | Compiled machine code exceeds `40 MB` ceiling (`code_len > 40000000`). | `sinc/sys/entry.sinc` |
-| **`14`** | **Pure Memory / `~` Violation** | Pure `fn` writing memory (`@[...] = val`), dereferencing raw pointer, or using `~`. | `sinc/pure/parser_pratt.sinc`, `sinc/sys/parser.sinc` |
+| **`14`** | **Pure Memory / `~` / Value `pick` Violation** | Pure `fn` writing memory (`@[...] = val`), dereferencing raw pointer, using `~`, or unsafe/trapping override arm inside value `pick base [ val [ cond ] ]` (`eff >= 2`, unproven `/`, `~`, `fn!()`). | `sinc/pure/parser_pratt.sinc`, `sinc/sys/parser.sinc` |
 | **`15`** | **Bounds / Handle Type Mismatch** | Out-of-bounds index/offset on `:N@`, capacity shrink/forging `:N@` without `~`, or forward-decl bound mismatch. | `sinc/pure/parser_pratt.sinc`, `sinc/sys/parser.sinc` |
 | **`16`** | **Invalid Shift** | Shift amount $\ge 64$ detected during constant propagation. | `sinc/pure/simplify.sinc` |
 | **`17`** | **Loop Bound Exceeded** | Loop iteration range exceeds the loop's declared `:N` upper bound. | `sinc/sys/parser.sinc` |

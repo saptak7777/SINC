@@ -9,7 +9,7 @@ fn main() [
     loop j:24 = 0 .. 24 [
         acc = acc + (j & 3) + 2;
     ]
-    if (acc != 467) [
+    pick acc != 467 [
         ret 1;
     ]
     ret 42;

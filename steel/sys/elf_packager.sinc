@@ -5,13 +5,13 @@
 
 fn pack_safe_to_elf!(safe_path, elf_path, arena) [
     safe_fd = sys_open_read!(safe_path);
-    if (safe_fd < 0) [
+    pick safe_fd < 0 [
         sys_exit!(1);
     ]
 
     header_buf = arena_alloc_words!(arena, 8);
     header_bytes = sys_read!(safe_fd, header_buf, 64);
-    if (header_bytes != 64) [
+    pick header_bytes != 64 [
         sys_close!(safe_fd);
         sys_exit!(2);
     ]
@@ -21,13 +21,13 @@ fn pack_safe_to_elf!(safe_path, elf_path, arena) [
     version = format >> 32;
     code_len = header_buf@[1];
     main_offset = header_buf@[2];
-    if ((magic != 1396786245) | (version != 2) | (header_buf@[3] != 64) | (!(main_offset < code_len))) [
+    pick (magic != 1396786245) | (version != 2) | (header_buf@[3] != 64) | (!(main_offset < code_len)) [
         sys_close!(safe_fd);
         sys_exit!(2);
     ]
 
     elf_fd = sys_open_write!(elf_path);
-    if (elf_fd < 0) [
+    pick elf_fd < 0 [
         sys_close!(safe_fd);
         sys_exit!(3);
     ]
@@ -66,14 +66,14 @@ fn pack_safe_to_elf!(safe_path, elf_path, arena) [
     // 4. Read Payload Directly into Contiguous Image Buffer & Single Atomic Write
     code_bytes = sys_read!(safe_fd, img + 896, code_len);
     sys_close!(safe_fd);
-    if (code_bytes != code_len) [
+    pick code_bytes != code_len [
         sys_close!(elf_fd);
         sys_exit!(6);
     ]
 
     written = sys_write!(elf_fd, img, image_size);
     sys_close!(elf_fd);
-    if (written != image_size) [
+    pick written != image_size [
         sys_exit!(5);
     ]
 

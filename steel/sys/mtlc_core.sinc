@@ -9,7 +9,7 @@
 
 fn mtlc_wait_slot_done!(slot_ptr, expected_epoch) [
     loop iter = 0 .. 1000000000 [
-        if (slot_ptr.MTLC_SLOT_DONE == expected_epoch) [
+        pick slot_ptr.MTLC_SLOT_DONE == expected_epoch [
             ret MTLC_OK;
         ]
         mtlc_hal_pause!();
@@ -22,15 +22,15 @@ fn mtlc_worker_wait!(slot_ptr, last_epoch) [
     epoch_ptr = hdr + (MTLC_EPOCH << 3);
     loop iter = 0 .. 1000000000 [
         cur = hdr.MTLC_EPOCH;
-        if (cur == MTLC_EPOCH_SHUTDOWN) [
+        pick cur == MTLC_EPOCH_SHUTDOWN [
             ret 0;
         ]
-        if (cur != last_epoch) [
+        pick cur != last_epoch [
             ret cur;
         ]
-        if (iter < MTLC_SPIN_ITERS) [
+        pick iter < MTLC_SPIN_ITERS [
             mtlc_hal_pause!();
-        ] else [
+        ], _ [
             mtlc_hal_wait_idle!(epoch_ptr, last_epoch);
         ]
     ]
@@ -39,10 +39,10 @@ fn mtlc_worker_wait!(slot_ptr, last_epoch) [
 
 fn mtlc_worker_done!(slot_ptr, epoch, res) [
     slot_ptr.MTLC_SLOT_RES = res;
-    if ((slot_ptr.MTLC_SLOT_TID & 1) == 0) [
+    pick (slot_ptr.MTLC_SLOT_TID & 1) == 0 [
         sib_ptr = slot_ptr + (MTLC_SLOT_WORDS << 3);
         rc = mtlc_wait_slot_done!(sib_ptr, epoch);
-        if (rc < 0) [
+        pick rc < 0 [
             ret rc;
         ]
         slot_ptr.MTLC_SLOT_PAIR_SUM = res + sib_ptr.MTLC_SLOT_RES;
@@ -68,23 +68,23 @@ fn mtlc_run!(hdr, out, in0, in1, shared, scalar, n_words) [
     hdr.MTLC_ARG3 = shared;
     hdr.MTLC_ARG4 = scalar;
     out_end = out + ((w_cnt * hdr.MTLC_CAP0) << 3);
-    if ((n_words < 0) | (((w_mask & 1) != 0) & (((out & 63) != 0) | (!(out < out_end))))) [
+    pick (n_words < 0) | (((w_mask & 1) != 0) & (((out & 63) != 0) | (!(out < out_end)))) [
         mtlc_hal_fail!(45);
     ]
     loop i:4 = 0 .. 4 [
         cap = hdr@[(MTLC_CAP0 + i)];
-        if (cap > 0) [
+        pick cap > 0 [
             arg = hdr@[(MTLC_ARG0 + i)];
-            if ((arg < 4096) | ((i < 3) & (n_words < (w_cnt * cap)))) [
+            pick (arg < 4096) | ((i < 3) & (n_words < (w_cnt * cap))) [
                 mtlc_hal_fail!(45);
             ]
-            if ((i > 0) & ((w_mask & 1) != 0)) [
+            pick (i > 0) & ((w_mask & 1) != 0) [
                 span = cap << 3;
-                if (i < 3) [
+                pick i < 3 [
                     span = (w_cnt * cap) << 3;
                 ]
                 base_end = arg + span;
-                if ((!(arg < base_end)) | ((arg < out_end) & (out < base_end))) [
+                pick (!(arg < base_end)) | ((arg < out_end) & (out < base_end)) [
                     mtlc_hal_fail!(45);
                 ]
             ]
@@ -102,7 +102,7 @@ fn mtlc_run!(hdr, out, in0, in1, shared, scalar, n_words) [
     loop p = 1 .. p_cnt [
         slot_ptr = slots + ((p << MTLC_PAIR_SHIFT) << 3);
         rc = mtlc_wait_slot_done!(slot_ptr, next_ep);
-        if (rc < 0) [
+        pick rc < 0 [
             ret rc;
         ]
     ]

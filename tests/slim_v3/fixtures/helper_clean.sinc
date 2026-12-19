@@ -39,7 +39,7 @@ fn helper_mem(arr, i) [
 
 // 5. Guarded helper
 fn helper_guard(a, b) [
-    if (a < 0) [
+    pick a < 0 [
         ret 0;
     ]
     ret target(a, b);

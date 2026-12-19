@@ -11,7 +11,7 @@ fn run_reuse!(buf:16@) [
     loop j:16 = 0 .. 16 [
         buf@[j] = buf@[j] + i;
     ]
-    if ((buf@[0] != 17) | (buf@[1] != 18) | (buf@[15] != 32)) [
+    pick (buf@[0] != 17) | (buf@[1] != 18) | (buf@[15] != 32) [
         ret 1;
     ]
     acc = 0;
@@ -19,7 +19,7 @@ fn run_reuse!(buf:16@) [
         acc = acc + i + k;
     ]
     // 16 * 16 + 120 = 376
-    if (acc != 376) [
+    pick acc != 376 [
         ret 2;
     ]
     ret 42;

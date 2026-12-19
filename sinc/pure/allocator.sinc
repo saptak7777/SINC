@@ -10,18 +10,18 @@ const ALLOC_POOL_VAL  = 1094571221793;
 fn alloc_event!(v, pref_phys, start, end, loc_map, phys_active_until, func, is_vec, time) [
     st = start@[v];
     en = end@[v];
-    if (!((en >> 32) > (st >> 32))) [
+    pick !((en >> 32) > (st >> 32)) [
         end_lo = en & 4294967295;
         limit = 10 + (18 * (is_vec == 1));
         pref_ok = (pref_phys > 17) & (pref_phys < 46);
-        if (is_vec != 1) [
+        pick is_vec != 1 [
             pref_ok = 0;
-            if (pref_phys < 16) [
+            pick pref_phys < 16 [
                 pref_ok = (58318 >> pref_phys) & 1;
             ]
         ]
-        if (pref_ok != 0) [
-            if (!(phys_active_until@[pref_phys] > time)) [
+        pick pref_ok != 0 [
+            pick !(phys_active_until@[pref_phys] > time) [
                 loc_map@[v] = pref_phys;
                 phys_active_until@[pref_phys] = end_lo;
                 ret 0;
@@ -29,17 +29,17 @@ fn alloc_event!(v, pref_phys, start, end, loc_map, phys_active_until, func, is_v
         ]
         loop slot = 0 .. limit [
             phys = 18 + slot;
-            if (is_vec != 1) [
+            pick is_vec != 1 [
                 phys = (ALLOC_POOL_VAL >> (slot * 4)) & 15;
             ]
-            if (!(phys_active_until@[phys] > time)) [
+            pick !(phys_active_until@[phys] > time) [
                 loc_map@[v] = phys;
                 phys_active_until@[phys] = end_lo;
                 ret 0;
             ]
         ]
     ]
-    if (is_vec == 1) [
+    pick is_vec == 1 [
         sys_exit!(95);
     ]
     loc_map@[v] = 64 + func@[14];
@@ -55,11 +55,11 @@ fn run_allocation_pass!(param_cnt, tape_len, max_reg, start, end, loc_map, phys_
     loop param_idx:100 = 0 .. param_cnt [
         st = start@[param_idx];
         en = end@[param_idx];
-        if ((param_idx < 10) & ((en >> 32) == (st >> 32))) [
+        pick (param_idx < 10) & ((en >> 32) == (st >> 32)) [
             phys = (ALLOC_POOL_VAL >> (param_idx * 4)) & 15;
             loc_map@[param_idx] = phys;
             phys_active_until@[phys] = en & 4294967295;
-        ] else [
+        ], _ [
             loc_map@[param_idx] = 64 + func@[14];
             func@[14] = func@[14] + 1;
         ]
@@ -70,29 +70,29 @@ fn run_allocation_pass!(param_cnt, tape_len, max_reg, start, end, loc_map, phys_
         w1 = tape_ptr@[(time * 4 + 1)];
         opcode_t = w0 & 255;
         dst = (w0 >> 16) & 65535;
-        if ((opcode_t != 0) & (dst != ALLOC_NONE)) [
+        pick (opcode_t != 0) & (dst != ALLOC_NONE) [
             st = start@[dst];
-            if ((st & 4294967295) == time) [
+            pick (st & 4294967295) == time [
                 dst_is_vec = is_vec@[dst];
                 coalesced = 0;
-                if ((opcode_t == 4) & ((time + 1) < tape_len)) [
+                pick (opcode_t == 4) & ((time + 1) < tape_len) [
                     bin_src1 = w1 & 4294967295;
                     nxt_w0 = tape_ptr@[((time + 1) * 4)];
                     nxt_w1 = tape_ptr@[((time + 1) * 4 + 1)];
                     nxt_dst = (nxt_w0 >> 16) & 65535;
-                    if (((nxt_w0 & 255) == 9) & ((nxt_w1 & 4294967295) == dst) & (nxt_dst != 65535) & (nxt_dst == bin_src1)) [
+                    pick ((nxt_w0 & 255) == 9) & ((nxt_w1 & 4294967295) == dst) & (nxt_dst != 65535) & (nxt_dst == bin_src1) [
                         nxt_loc = loc_map@[nxt_dst];
-                        if ((nxt_loc < 64) & ((dst_is_vec == 1) == (nxt_loc > 15)) & (!(end@[dst] > end@[nxt_dst]))) [
+                        pick (nxt_loc < 64) & ((dst_is_vec == 1) == (nxt_loc > 15)) & (!(end@[dst] > end@[nxt_dst])) [
                             loc_map@[dst] = nxt_loc;
                             coalesced = 1;
                         ]
                     ]
                 ]
-                if (coalesced == 0) [
+                pick coalesced == 0 [
                     pref_phys = ALLOC_NONE;
-                    if ((opcode_t == 4) | (opcode_t == 9)) [
+                    pick (opcode_t == 4) | (opcode_t == 9) [
                         s1 = w1 & 4294967295;
-                        if (s1 < (max_reg + 1)) [
+                        pick s1 < (max_reg + 1) [
                             pref_phys = loc_map@[s1];
                         ]
                     ]
@@ -116,10 +116,7 @@ fn allocate_registers!(arena, func) [
     end         = arena_alloc_words!(arena, max_reg + 1);
     is_vec      = arena_alloc_words!(arena, max_reg + 1);
     loop i:10000000 = 0 .. max_reg + 1 [
-        start@[i] = ALLOC_NONE;
-        if (i < param_cnt) [
-            start@[i] = 0;
-        ]
+        start@[i] = pick ALLOC_NONE [ 0 [ i < param_cnt ] ];
         end@[i] = 0;
         loc_map@[i] = ALLOC_NONE;
         is_vec@[i] = 0;
@@ -140,64 +137,57 @@ fn allocate_registers!(arena, func) [
         src2 = (w1 >> 32) & 4294967295;
         imm = w2;
 
-        if (opcode != 0) [
+        pick opcode != 0 [
             birth_cc = call_count;
             packed_end = idx_liveness | (call_count << 32);
-            if (opcode == 3) [
+            pick opcode == 3 [
                 call_count = call_count + 1;
                 birth_cc = call_count;
             ]
 
-            if (dst != 65535) [
-                if ((start@[dst] == ALLOC_NONE) & (opcode != 7)) [
+            pick dst != 65535 [
+                pick (start@[dst] == ALLOC_NONE) & (opcode != 7) [
                     start@[dst] = idx_liveness | (birth_cc << 32);
                 ]
                 end@[dst] = packed_end;
                 dst_role = (w0 >> 32) & 65535;
-                if (((dst_role & 1) != 0) & (opcode != 7)) [
+                pick ((dst_role & 1) != 0) & (opcode != 7) [
                     is_vec@[dst] = 1;
                 ]
             ]
 
             // Bitmask (15348) of opcodes reading src1
-            if (((15348 >> opcode) & 1) != 0) [
-                if (src1 != 4294967295) [
+            pick ((15348 >> opcode) & 1) != 0 [
+                pick src1 != 4294967295 [
                     end@[src1] = packed_end;
                 ]
             ]
-            // Bitmask (244) of opcodes reading src2
-            if (((244 >> opcode) & 1) != 0) [
-                if ((((w0 >> 56) & 2) == 0) & (src2 != 4294967295)) [
+            // Opcodes reading src2
+            pick ((MASK_SRC2_READ >> opcode) & 1) != 0 [
+                pick (((w0 >> 56) & 2) == 0) & (src2 != 4294967295) [
                     end@[src2] = packed_end;
                 ]
             ]
 
-            if (opcode == 6) [
-                else_reg = w2 & 4294967295;
-                if (else_reg != 4294967295) [
-                    end@[else_reg] = packed_end;
-                ]
-            ]
-
-            if (opcode == 3) [
+            pick opcode == 3 [
                 word_idx = w2 * 3;
                 argc     = call_table@[(word_idx + 1)] & 4294967295;
                 args_ptr = call_table@[(word_idx + 2)];
                 loop arg_idx:100 = 0 .. argc [
                     arg_reg = args_ptr@[arg_idx];
-                    if (arg_reg != 4294967295) [
+                    pick arg_reg != 4294967295 [
                         end@[arg_reg] = packed_end;
                     ]
                 ]
             ]
 
-            if ((opcode == 11) & ((imm & 4294967295) < idx_liveness)) [
+            pick (opcode == 11) & ((imm & 4294967295) < idx_liveness) [
                 target = imm & 4294967295;
                 loop v_loop:1000000 = 0 .. (max_reg + 1) [
                     st = start@[v_loop];
-                    if (st != ALLOC_NONE) [
-                        if ((st & 4294967295) < target) [
-                            if (target < (end@[v_loop] & 4294967295) + 1) [
+                    pick st != ALLOC_NONE [
+                        pick (st & 4294967295) < target [
+                            pick target < (end@[v_loop] & 4294967295) + 1 [
                                 end@[v_loop] = packed_end;
                             ]
                         ]

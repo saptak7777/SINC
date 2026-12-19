@@ -13,14 +13,14 @@ fn test_fill_dyn!(arr:128@, val) [
 fn run_fill!(arr:128@) [
     test_fill_dyn!(arr, 777777);
     loop i:128 = 0 .. 128 [
-        if (arr@[i] != 777777) [
+        pick arr@[i] != 777777 [
             ret 1;
         ]
     ]
 
     test_fill_dyn!(arr, -42);
     loop j:128 = 0 .. 128 [
-        if (arr@[j] != -42) [
+        pick arr@[j] != -42 [
             ret 2;
         ]
     ]

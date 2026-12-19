@@ -1,11 +1,11 @@
 # Chapter 3: Control Flow
 
-Control flow in SINC consists of conditional `if`/`else` branches and bounded `loop` blocks:
+Control flow in SINC consists of unified conditional `pick` branches/value selects and bounded `loop` blocks:
 
 ```sinc
 fn main!() [
     counter = 0;
-    if (counter < 10) [
+    pick counter < 10 [
         counter = counter + 1;
     ]
     ret counter;
@@ -16,23 +16,33 @@ Branching and loops in SINC follow a strict format designed to keep parsing simp
 
 ---
 
-## Branching (`if`, `else if`, `else`)
+## Conditionals (`pick`)
 
-In SINC, conditions are enclosed in parentheses `()`, and statement bodies are enclosed in square brackets `[]`. Multiple branches are chained using `else if`:
+SINC replaces `if`, `else`, `else if`, and ternary `?:` with one keyword: `pick`. Every block construct in SINC (`fn`, `loop`, statement `pick`, and value `pick`) uses a single `[ ... ]` block pair.
+
+### 1. Statement Action `pick` (Control Flow / `JCC`)
+Action `pick` supports 1-arm guards or comma-chained flat dispatch with an optional `_` fallback:
 
 ```sinc
 fn classify(x) [
-    if (x < 0) [
+    pick x < 0 [
         ret -1;
-    ] else if (x == 0) [
+    ], x == 0 [
         ret 0;
-    ] else [
+    ], _ [
         ret 1;
     ]
 ]
 ```
 
-Parentheses around the condition and square brackets around blocks are strictly required, allowing single-pass parsing without backtracking.
+### 2. Value Expression `pick` (Guaranteed Branchless `CMOV`)
+Inside an expression, Option A value `pick` starts with an unconditional `base` value followed by one or more `val [ cond ]` override arms (unlimited arms, no 8-arm cap, zero scratch buffer). Arms stream forward in silicon order (`base` $\to$ `val` $\to$ `CMP` $\to$ `IR_OP_SELECT`), so the **last true arm wins** (sequential overrides from `base`) and `CMP + CMOV` fuses automatically. `base` executes unconditionally, while all override arms statically enforce purity (`eff < 2`, zero trapping `/` or `~` / `fn!()` calls — failing compile with Exit `14` otherwise):
+
+```sinc
+fn clamp(v) [
+    ret pick v [ 100 [ v > 100 ] 0 [ v < 0 ] ];
+]
+```
 
 ---
 

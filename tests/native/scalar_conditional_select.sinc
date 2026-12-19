@@ -1,7 +1,7 @@
 // EXPECT: 95
 // Test: Conditional branching and value selection
 fn test_predicated_lane_blend(condition, true_val, false_val) [
-    if (condition != 0) [
+    pick condition != 0 [
         ret true_val;
     ]
     ret false_val;

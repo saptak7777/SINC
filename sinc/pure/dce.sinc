@@ -5,10 +5,10 @@
 
 fn dce_mark_inst_operands!(w0, w1, w2, call_table, regs_ptr) [
     opcode = w0 & 255;
-    if ((opcode == 0) | (opcode == 1) | (opcode == 10)) [
+    pick (opcode == 0) | (opcode == 1) | (opcode == 10) [
         ret 0;
     ]
-    if (opcode == 3) [
+    pick opcode == 3 [
         word_idx = w2 * 3;
         argc = call_table@[(word_idx + 1)] & 4294967295;
         args_ptr = call_table@[(word_idx + 2)];
@@ -21,18 +21,12 @@ fn dce_mark_inst_operands!(w0, w1, w2, call_table, regs_ptr) [
     s1 = w1 & 4294967295;
     s2 = (w1 >> 32) & 4294967295;
     regs_ptr@[s1] = 1;
-    if (s2 != 4294967295) [
-        if ((opcode == 2) | (opcode == 6) | (opcode == 7) | (((opcode == 4) | (opcode == 5)) & (((w0 >> 56) & 2) == 0))) [
-            regs_ptr@[s2] = 1;
-        ]
+    pick (s2 != 4294967295) & (((MASK_SRC2_READ >> opcode) & 1) != 0) & (((w0 >> 56) & 2) == 0) [
+        regs_ptr@[s2] = 1;
     ]
-    if (opcode == 7) [
+    pick opcode == 7 [
         rhs_val = (w0 >> 16) & 65535;
         regs_ptr@[rhs_val] = 1;
-    ]
-    if (opcode == 6) [
-        w2_reg = w2 & 4294967295;
-        regs_ptr@[w2_reg] = 1;
     ]
     ret 0;
 ]
@@ -59,19 +53,16 @@ fn ir_dce!(func, global_scratch_tape) [
         offset = idx * 4;
         w0 = tape_ptr@[offset];
         opcode = w0 & 255;
-        if (opcode != 0) [
+        pick opcode != 0 [
             w1 = tape_ptr@[(offset + 1)];
             w2 = tape_ptr@[(offset + 2)];
-            dst = 65535;
-            if ((opcode != 7) & (opcode != 8) & (opcode != 10) & (opcode != 11)) [
-                dst = (w0 >> 16) & 65535;
-            ]
-            if ((opcode == 11) & ((w2 & 4294967295) < idx)) [
+            dst = (w0 >> 16) & 65535;
+            pick (opcode == 11) & ((w2 & 4294967295) < idx) [
                 target = w2 & 4294967295;
                 loop k:10000000 = target .. idx [
                     k_dst = (tape_ptr@[(k * 4)] >> 16) & 65535;
-                    if (k_dst != 65535) [
-                        if (read_regs_ptr@[k_dst] != 0) [
+                    pick k_dst != 65535 [
+                        pick read_regs_ptr@[k_dst] != 0 [
                             live_regs_ptr@[k_dst] = 1;
                         ]
                     ]
@@ -79,12 +70,12 @@ fn ir_dce!(func, global_scratch_tape) [
             ]
             effect = (w0 >> 48) & 255;
             is_live = (effect > EFFECT_READ) | (dst == 65535);
-            if (is_live == 0) [
+            pick is_live == 0 [
                 is_live = live_regs_ptr@[dst];
             ]
-            if (is_live != 0) [
+            pick is_live != 0 [
                 dce_mark_inst_operands!(w0, w1, w2, call_table, live_regs_ptr);
-            ] else [
+            ], _ [
                 tape_ptr@[offset] = 0;
             ]
         ]

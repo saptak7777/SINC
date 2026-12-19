@@ -13,7 +13,7 @@ fn sum_arr!(arr:100@, n:100) [
 fn main!() [
     n:100 = 10;
     raw_p = mmap!(0, 4096, 3, 34, -1, 0);
-    if (raw_p < 1) [
+    pick raw_p < 1 [
         ret 1;
     ]
         arr:100@ = raw_p~;

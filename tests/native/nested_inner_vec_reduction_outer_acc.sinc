@@ -16,7 +16,7 @@ fn run_nested!(a:16@) [
         outer_acc = outer_acc + inner_acc + o;
     ]
     // 16 * 136 + 120 = 2296
-    if (outer_acc != 2296) [
+    pick outer_acc != 2296 [
         ret outer_acc & 255;
     ]
     ret 42;

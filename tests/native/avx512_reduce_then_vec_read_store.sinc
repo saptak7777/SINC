@@ -19,14 +19,14 @@ fn run_reduce_store!(arr:16@, brr:16@, crr:16@) [
         crr@[k] = acc;
     ]
 
-    if (acc != 141) [
+    pick acc != 141 [
         ret 1;
     ]
     loop chk:16 = 0 .. 16 [
-        if (brr@[chk] != (141 + chk)) [
+        pick brr@[chk] != (141 + chk) [
             ret 2;
         ]
-        if (crr@[chk] != 141) [
+        pick crr@[chk] != 141 [
             ret 3;
         ]
     ]

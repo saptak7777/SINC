@@ -1,6 +1,6 @@
 # Appendix A: SINC Cheat Sheet
 
-Quick reference for SINC `v0.0.3` syntax, sigils, flags, and STAFF workspace conventions.
+Quick reference for SINC `v0.0.4` syntax, sigils, flags, and STAFF workspace conventions.
 
 ---
 
@@ -24,14 +24,15 @@ Quick reference for SINC `v0.0.3` syntax, sigils, flags, and STAFF workspace con
 When [lexer.sinc](file:///home/saptak/Projects/SINC/sinc/data/lexer.sinc) reads an identifier, it packs flags and bounds into `TOK_FLAGS`:
 
 ```text
-  Bits 63..32                               Bits 31..3     Bit 2        Bit 1     Bit 0
-+-----------------------------------------+--------------+------------+---------+---------+
-|             REFINEMENT BOUND            |   (Unused)   | FLAG_HANDLE|  PURE   | (Unused)|
-+-----------------------------------------+--------------+------------+---------+---------+
+  Bits 63..32                               Bits 31..4     Bit 3       Bit 2        Bit 1     Bit 0
++-----------------------------------------+--------------+-----------+------------+---------+---------+
+|             REFINEMENT BOUND            |   (Unused)   | FLAG_WILD | FLAG_HANDLE|  PURE   | (Unused)|
++-----------------------------------------+--------------+-----------+------------+---------+---------+
 ```
 
 * **`FLAG_PURE` (`1 << 1`)**: Set by default; cleared if identifier ends with `!`.
 * **`FLAG_HANDLE` (`1 << 2`)**: Set when `:N` is followed immediately by `@` (e.g. `buf:64@`).
+* **`FLAG_WILD` (`1 << 3`)**: Set on single-byte identifier `_` for fallback arms inside `pick` (`_` remains an `IDENT` so `_ = expr;` discards stay valid).
 * **`BOUND` (Bits `32..63`)**: Integer limit `N` from `:N` or `:N@`.
 
 ---

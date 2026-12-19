@@ -2,9 +2,9 @@
 fn main() [
     sum = 0;
     loop i:8 = 0 .. 8 [
-        if ((i & 1) == 0) [
+        pick (i & 1) == 0 [
             sum = sum + 1;
-        ] else [
+        ], _ [
             sum = sum + 2;
         ]
     ]

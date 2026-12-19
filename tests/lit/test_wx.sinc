@@ -5,7 +5,7 @@
 
 fn main!(argc, argv_ptr) [
     raw_mem = sys_mmap_dyn!(65536);
-    if (raw_mem < 0) [
+    pick raw_mem < 0 [
         sys_exit!(1);
     ]
 
@@ -14,7 +14,7 @@ fn main!(argc, argv_ptr) [
     path@[1] = 32493186067687020;
 
     fd = sys_open_read!(path);
-    if (fd < 0) [
+    pick fd < 0 [
         sys_exit!(2);
     ]
 
@@ -22,7 +22,7 @@ fn main!(argc, argv_ptr) [
     n = sys_read!(fd, buf, 65000);
     sys_close!(fd);
 
-    if (n < 1) [
+    pick n < 1 [
         sys_exit!(3);
     ]
 

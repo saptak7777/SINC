@@ -8,7 +8,7 @@ fn main() [
         // Spine invariant (always executed if loop runs): MUST hoist!
         spine_inv = a * 2 + b;
         
-        if (i == 2) [
+        pick i == 2 [
             // Inside branch: MUST NOT hoist to loop header!
             branch_val = a * 3;
             sum = sum + branch_val;

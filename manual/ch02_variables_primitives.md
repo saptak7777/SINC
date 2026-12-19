@@ -20,8 +20,8 @@ There are no type annotations. Every local variable is assigned by name and scop
 SINC has **one basic value: the 64-bit integer word**.
 
 Because SINC compiles directly to x86-64 machine code without a virtual machine or heavy runtime, every variable maps directly to:
-1. One of the **10 general-purpose CPU registers** (`rax`, `rcx`, `rdx`, `rbx`, `rsi`, `rdi`, `r8`, `r9`, `r14`, `r15`), or
-2. An 8-byte stack slot when all 10 registers are busy (keeping `r10` and `r11` as scratch registers, `rsp`, `rbp`, `r12`, and `r13` reserved, and 30 vector registers available for loops).
+1. One of the **10 general-purpose CPU registers** (`rcx`, `rdx`, `rbx`, `rsi`, `rdi`, `r8`, `r9`, `r13`, `r14`, `r15`), or
+2. An 8-byte stack slot when all 10 registers are busy (keeping `rax` for return/scratch, `r10` and `r11` as scratch registers, `rsp`, `rbp`, and `r12` reserved, and **28** vector registers `zmm2..zmm29` available for loops — `zmm0`, `zmm1`, `zmm30`, and `zmm31` reserved).
 
 All arithmetic operations (`+`, `-`, `*`, `/`) and bitwise operators (`&`, `|`, `^`, `<<`, `>>`) operate natively on 64-bit words using direct physical CPU instructions (`add`, `sub`, `imul`, `idiv`, `and`, `or`, `xor`, `shl`/`shlx`, `sar`/`sarx`).
 

@@ -5,7 +5,7 @@
 
 fn str_len_null!(str_ptr) [
     loop idx:4096 = 0 .. 4096 [
-        if (str_ptr@1[idx] == 0) [
+        pick str_ptr@1[idx] == 0 [
             ret idx;
         ]
     ]
@@ -14,7 +14,7 @@ fn str_len_null!(str_ptr) [
 
 fn detect_file_kind!(path_ptr) [
     len = str_len_null!(path_ptr);
-    if (len > 9) [
+    pick len > 9 [
         s0 = path_ptr@1[len - 10];
         s1 = path_ptr@1[len - 9];
         s2 = path_ptr@1[len - 8];
@@ -25,28 +25,28 @@ fn detect_file_kind!(path_ptr) [
         s7 = path_ptr@1[len - 3];
         s8 = path_ptr@1[len - 2];
         s9 = path_ptr@1[len - 1];
-        if ((s0 == 46) & (s1 == 115) & (s2 == 116) & (s3 == 97) & (s4 == 102) & (s5 == 102) & (s6 == 46) & (s7 == 116) & (s8 == 114) & (s9 == 103)) [
+        pick (s0 == 46) & (s1 == 115) & (s2 == 116) & (s3 == 97) & (s4 == 102) & (s5 == 102) & (s6 == 46) & (s7 == 116) & (s8 == 114) & (s9 == 103) [
             ret LIT_TARGET_STAFF;
         ]
     ]
 
-    if (len > 4) [
+    pick len > 4 [
         c1 = path_ptr@1[len - 5];
         c2 = path_ptr@1[len - 4];
         c3 = path_ptr@1[len - 3];
         c4 = path_ptr@1[len - 2];
         c5 = path_ptr@1[len - 1];
-        if ((c1 == 46) & (c2 == 115) & (c3 == 97) & (c4 == 102) & (c5 == 101)) [
+        pick (c1 == 46) & (c2 == 115) & (c3 == 97) & (c4 == 102) & (c5 == 101) [
             ret LIT_TARGET_SAFE;
         ]
     ]
 
-    if (len > 3) [
+    pick len > 3 [
         t1 = path_ptr@1[len - 4];
         t2 = path_ptr@1[len - 3];
         t3 = path_ptr@1[len - 2];
         t4 = path_ptr@1[len - 1];
-        if ((t1 == 46) & (t2 == 116) & (t3 == 114) & (t4 == 103)) [
+        pick (t1 == 46) & (t2 == 116) & (t3 == 114) & (t4 == 103) [
             ret LIT_TARGET_TRG;
         ]
     ]

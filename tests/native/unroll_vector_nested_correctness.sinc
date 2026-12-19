@@ -24,11 +24,11 @@ fn test_nested!() [
 
 fn main!() [
     f = test_fir8!();
-    if (f != 64) [
+    pick f != 64 [
         ret 1;
     ]
     n = test_nested!();
-    if (n != 96) [
+    pick n != 96 [
         ret 2;
     ]
     ret 42;

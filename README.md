@@ -5,9 +5,9 @@
 
 **SINC** is an experimental, self-hosted systems language and compiler that compiles directly to x86-64 machine code with zero external dependencies (no libc, no LLVM, no external assembler or linker).
 
-Built to explore **Speed, Safety, and Simplicity (SSS)**—checking side effects, disjoint handles, and buffer bounds at compile time while keeping the entire compiler small enough (`3,538` lines of SINC, **`72,953 B`** / **`~71 KB`** `sinc.elf` binary, `~4 ms` self-build) for one person to understand end to end.
+Built to explore **Speed, Safety, and Simplicity (SSS)**—checking side effects, disjoint handles, and buffer bounds at compile time while keeping the entire compiler small enough (`3,484` lines of SINC, **`72,075 B`** / **`~70 KB`** `sinc.elf` binary, `~4 ms` self-build) for one person to understand end to end.
 
-*(Release `v0.0.3`: Trinity safety + Pratt parser with `[lo..hi)` interval arithmetic + Unified `~` override + `@1[i]` prefix scaling + unified `.safe v2` capability certificates + MTLC 1:1 SMT multicore runtime — see [Chapter 17](manual/ch17_mtlc_multicore.md).)*
+*(Release `v0.0.4`: Unified Option A & comma-chained `pick` + `erls.sinc` removed + `tape_copy_remap_4!` + Trinity safety + Pratt parser with `[lo..hi)` interval arithmetic + Unified `~` override + `@1[i]` prefix scaling + unified `.safe v2` capability certificates + MTLC 1:1 SMT multicore runtime — see [Chapter 17](manual/ch17_mtlc_multicore.md).)*
 
 ---
 
@@ -33,7 +33,7 @@ fn fill_buffer!(buf:64@, count:64) [
 
 fn main!() [
     raw = mmap!(0, 4096, 3, 34, -1, 0);
-    if raw < 1 [
+    pick raw < 1 [
         ret 1;
     ]
     // Forge a bounded :64@ handle from raw mmap memory using '~' (sets has_raw = 1)
@@ -118,7 +118,7 @@ bash tests/staff/test_staff.sh
 | Metric | Measurement (Intel Core i5-11400F) |
 | :--- | :--- |
 | **Self-Hosting Bootstrap Time** | **~4–5.5 ms** wall-clock / **~3.4 ms** CPU user time (full compiler self-compilation) |
-| **Compiler Binary Size** | **~71 KB** (`72,953 B` standalone `bin/sinc.elf`, `72,121 B` `bin/sinc.safe`, **3,538 LOC** in `sinc/`) |
+| **Compiler Binary Size** | **~70 KB** (`72,075 B` standalone `bin/sinc.elf`, `71,243 B` `bin/sinc.safe`, **3,484 LOC** in `sinc/`) |
 | **Compile Throughput** | **~1,000,000 LOC/s** (CPU user time) / **~780,000 LOC/s** (wall-clock) |
 | **Runtime & Build Dependencies** | **0** (Linux x86-64 kernel only — zero libc, zero LLVM, zero external assembler/linker) |
 | **Bootstrap Verification** | **100% Deterministic (`stage2 == stage3` bitwise identical)** |

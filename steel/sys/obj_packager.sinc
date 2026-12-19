@@ -6,13 +6,13 @@
 fn pack_safe_to_obj!(safe_path, obj_path, sym_name_ptr, arena) [
     // 1. Open .safe file and read the 64-byte header
     safe_fd = sys_open_read!(safe_path);
-    if (safe_fd < 0) [
+    pick safe_fd < 0 [
         sys_exit!(1); // Input file missing or inaccessible
     ]
 
     header_buf = arena_alloc_words!(arena, 8);
     header_bytes = sys_read!(safe_fd, header_buf, 64);
-    if (header_bytes != 64) [
+    pick header_bytes != 64 [
         sys_close!(safe_fd);
         sys_exit!(2);
     ]
@@ -22,14 +22,14 @@ fn pack_safe_to_obj!(safe_path, obj_path, sym_name_ptr, arena) [
     version = format >> 32;
     code_len = header_buf@[1];
     main_offset = header_buf@[2];
-    if ((magic != 1396786245) | (version != 2) | (header_buf@[3] != 64) | (!(main_offset < code_len))) [
+    pick (magic != 1396786245) | (version != 2) | (header_buf@[3] != 64) | (!(main_offset < code_len)) [
         sys_close!(safe_fd);
         sys_exit!(2); // Invalid .safe header
     ]
 
     // 2. Open Output Linux ELF Object File (.o)
     obj_fd = sys_open_write!(obj_path);
-    if (obj_fd < 0) [
+    pick obj_fd < 0 [
         sys_close!(safe_fd);
         sys_exit!(3); // Cannot write output object file
     ]
@@ -43,17 +43,17 @@ fn pack_safe_to_obj!(safe_path, obj_path, sym_name_ptr, arena) [
 
     // Determine symbol name length and copy into strtab starting at byte 1
     sym_len = 0;
-    if (sym_name_ptr != 0) [
+    pick sym_name_ptr != 0 [
         loop k:256 = 0 .. 256 [
             ch = sym_name_ptr@1[k];
-            if ((ch != 0) & (sym_len == k)) [
+            pick (ch != 0) & (sym_len == k) [
                 strtab_buf@1[k + 1] = ch;
                 sym_len = k + 1;
             ]
         ]
     ]
 
-    if (sym_len == 0) [
+    pick sym_len == 0 [
         // Default symbol name: "sinc_entry" (10 bytes)
         strtab_buf@1[1] = 115; // 's'
         strtab_buf@1[2] = 105; // 'i'
@@ -214,7 +214,7 @@ fn pack_safe_to_obj!(safe_path, obj_path, sym_name_ptr, arena) [
     // B. Read and Write .text Section (code_len bytes from .safe)
     code_buf = arena_alloc_words!(arena, (code_len + 7) >> 3);
     code_read = sys_read!(safe_fd, code_buf, code_len);
-    if (code_read != code_len) [
+    pick code_read != code_len [
         sys_close!(safe_fd);
         sys_close!(obj_fd);
         sys_exit!(6);
@@ -226,7 +226,7 @@ fn pack_safe_to_obj!(safe_path, obj_path, sym_name_ptr, arena) [
     pad_bytes@[0] = 0;
     pad_bytes@[1] = 0;
     curr_pos = text_offset + text_size;
-    if (strtab_offset > curr_pos) [
+    pick strtab_offset > curr_pos [
         sys_write!(obj_fd, pad_bytes, strtab_offset - curr_pos);
     ]
 
@@ -235,7 +235,7 @@ fn pack_safe_to_obj!(safe_path, obj_path, sym_name_ptr, arena) [
 
     // Pad to symtab_offset
     curr_pos = strtab_offset + strtab_size;
-    if (symtab_offset > curr_pos) [
+    pick symtab_offset > curr_pos [
         sys_write!(obj_fd, pad_bytes, symtab_offset - curr_pos);
     ]
 
@@ -244,7 +244,7 @@ fn pack_safe_to_obj!(safe_path, obj_path, sym_name_ptr, arena) [
 
     // Pad to shstrtab_offset
     curr_pos = symtab_offset + symtab_size;
-    if (shstrtab_offset > curr_pos) [
+    pick shstrtab_offset > curr_pos [
         sys_write!(obj_fd, pad_bytes, shstrtab_offset - curr_pos);
     ]
 
@@ -253,7 +253,7 @@ fn pack_safe_to_obj!(safe_path, obj_path, sym_name_ptr, arena) [
 
     // Pad to shdrs_offset
     curr_pos = shstrtab_offset + shstrtab_size;
-    if (shdrs_offset > curr_pos) [
+    pick shdrs_offset > curr_pos [
         sys_write!(obj_fd, pad_bytes, shdrs_offset - curr_pos);
     ]
 

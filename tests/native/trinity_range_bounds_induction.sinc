@@ -3,9 +3,9 @@
 fn main() [
     total = 0;
     loop i:15 = 0 .. 15 [
-        if (i < 10) [
+        pick i < 10 [
             total = total + i;
-        ] else [
+        ], _ [
             total = total + 5;
         ]
     ]

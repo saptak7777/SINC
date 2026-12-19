@@ -7,7 +7,7 @@ fn test_licm_varying(base) [
         varying = i + 3;
         sum = sum + inv + varying;
     ]
-    if (sum == 175) [
+    pick sum == 175 [
         ret 42;
     ]
     ret 0;

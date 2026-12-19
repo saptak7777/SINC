@@ -21,7 +21,7 @@ fn main!() [
         h:32@ = buf~;
     h@[1] = 1;
     res = helper!(h, 16);
-    if (res != 42) [
+    pick res != 42 [
         ret 1;
     ]
     ret res;

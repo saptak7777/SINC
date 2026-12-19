@@ -15,6 +15,6 @@ fn rewind_ring_prev(head) [
 ]
 
 fn rewind_has_history(head, count) [
-    if (count > 0) [ ret 1; ]
+    pick count > 0 [ ret 1; ]
     ret 0;
 ]

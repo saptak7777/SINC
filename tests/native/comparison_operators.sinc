@@ -2,10 +2,10 @@
 fn main() [
     a = 5;
     b = 5;
-    if (a == b) [
-        if (a != 4) [
-            if (a < 6) [
-                if (a > 3) [
+    pick a == b [
+        pick a != 4 [
+            pick a < 6 [
+                pick a > 3 [
                     ret 31;
                 ]
             ]

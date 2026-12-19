@@ -12,17 +12,17 @@ fn l2_digest!(tbl:16384@) [
 ]
 
 fn main!(out:4096@, in0:4096@, in1:4096@, shared:16384@, scalar) [
-    if (scalar == 2) [
+    pick scalar == 2 [
         ret 1;
     ]
-    if (scalar == 3) [
+    pick scalar == 3 [
         s = 0;
         loop d:512 = 0 .. 512 [
             s = (s * 131 + d) ^ 9157;
         ]
         ret (s & 255) + 100;
     ]
-    if (scalar == 1) [
+    pick scalar == 1 [
         l2_sum = l2_digest!(shared);
         acc = 0;
         loop i:4096 = 0 .. 4096 [

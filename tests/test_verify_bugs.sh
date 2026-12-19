@@ -32,7 +32,7 @@ echo -n "[BUG 1] Loop Syntax Error Error-Code Mutation... "
 cat << 'EOF' > "$WORK_DIR/loop_syntax_err.sinc"
 fn main() [
     loop i = 0 .. 10 [
-        if (i % 4 == 0) [
+        pick i % 4 == 0 [
             ret 1;
         ]
     ]
@@ -43,7 +43,7 @@ EOF
 cat << 'EOF' > "$WORK_DIR/normal_syntax_err.sinc"
 fn main() [
     i = 0;
-    if (i % 4 == 0) [
+    pick i % 4 == 0 [
         ret 1;
     ]
     ret 0;
@@ -99,7 +99,7 @@ cat << 'EOF' > "$WORK_DIR/test_sar.sinc"
 fn main() [
     val = -100;
     shifted = val >> 2;
-    if (shifted == -25) [
+    pick shifted == -25 [
         ret 42; // Correct arithmetic shift
     ]
     ret 99; // Corrupted logical shift
@@ -139,7 +139,7 @@ fn main() [
     z = -100;
     t3 = test_variable_sar(z, 2);
     // If SAR was real, t3 == -25.
-    if (t3 == -25) [
+    pick t3 == -25 [
         ret 10;
     ]
     ret 90; // Failed SAR assertion

@@ -1,0 +1,11 @@
+// EXPECT: 77
+extern fn mmap!();
+
+fn main!() [
+    p = mmap!(0, 4096, 3, 34, -1, 0);
+    h:8@ = p~;
+    h@[7] = 77;
+    idx = pick 7 [ 3 [ 1 > 2 ] ];
+    ret h@[idx];
+]
+

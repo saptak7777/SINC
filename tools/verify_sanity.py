@@ -108,7 +108,7 @@ try:
     print("-" * 105)
 
     # Bug 1: Loop syntax error tape mutation
-    bug1_src = "fn main() [\n    loop i = 0 .. 10 [\n        if (i % 4 == 0) [\n            ret 1;\n        ]\n    ]\n    ret 0;\n]"
+    bug1_src = "fn main() [\n    loop i = 0 .. 10 [\n        pick i % 4 == 0 [\n            ret 1;\n        ]\n    ]\n    ret 0;\n]"
     b1_path = os.path.join(work_dir, "bug1.sinc")
     with open(b1_path, "w") as f: f.write(bug1_src + "\n")
     res1 = subprocess.run([SINC_BIN, b1_path, os.path.join(work_dir, "b1.safe")], capture_output=True)
@@ -123,7 +123,7 @@ try:
     print(f"  [Bug 2] CLI Driver Nonexistent FD Bypass Guard: {'PASS' if b2_ok else 'FAIL'} (exit {res2.returncode} == 2)")
 
     # Bug 3: Negative SAR shift
-    b3_src = "fn main() [\n    val = -100;\n    shifted = val >> 2;\n    if (shifted == -25) [\n        ret 42;\n    ]\n    ret 99;\n]"
+    b3_src = "fn main() [\n    val = -100;\n    shifted = val >> 2;\n    pick shifted == -25 [\n        ret 42;\n    ]\n    ret 99;\n]"
     b3_path = os.path.join(work_dir, "bug3.sinc")
     b3_safe = os.path.join(work_dir, "bug3.safe")
     b3_elf = os.path.join(work_dir, "bug3.elf")
@@ -137,7 +137,7 @@ try:
     print(f"  [Bug 3] Arithmetic Right Shift (SAR) on Negatives: {'PASS' if b3_ok else 'FAIL'} (exit {res3} == 42)")
 
     # Bug 4: Variable SAR shift in BMI
-    b4_src = "fn test_variable_sar(val, amt) [\n    ret val >> amt;\n]\n\nfn main() [\n    z = -100;\n    t3 = test_variable_sar(z, 2);\n    if (t3 == -25) [\n        ret 10;\n    ]\n    ret 90;\n]"
+    b4_src = "fn test_variable_sar(val, amt) [\n    ret val >> amt;\n]\n\nfn main() [\n    z = -100;\n    t3 = test_variable_sar(z, 2);\n    pick t3 == -25 [\n        ret 10;\n    ]\n    ret 90;\n]"
     b4_path = os.path.join(work_dir, "bug4.sinc")
     b4_safe = os.path.join(work_dir, "bug4.safe")
     b4_elf = os.path.join(work_dir, "bug4.elf")
@@ -151,7 +151,7 @@ try:
     print(f"  [Bug 4] BMI Variable SAR Assertion Integrity   : {'PASS' if b4_ok else 'FAIL'} (exit {res4} == 10)")
 
     # Bug 5: Allocator Back-Edge max_reg Bound Guard
-    b5_src = "fn test_alloc(base) [\n    v1 = base + 1;\n    v2 = base + 2;\n    v3 = base + 3;\n    v4 = base + 4;\n    v5 = base + 5;\n    v6 = base + 6;\n    v7 = base + 7;\n    v8 = base + 8;\n    v9 = base + 9;\n    v10 = base + 42;\n    sum = 0;\n    loop i:100 = 0 .. 20 [\n        t1 = i + 1;\n        t2 = t1 + 2;\n        t3 = t2 + 3;\n        t4 = t3 + 4;\n        t5 = t4 + 5;\n        t6 = t5 + 6;\n        t7 = t6 + 7;\n        t8 = t7 + 8;\n        sum = sum + (t8 - t7);\n    ]\n    if (v10 == base + 42) [ ret 42; ]\n    ret 0;\n]\nfn main() [ ret test_alloc(0); ]"
+    b5_src = "fn test_alloc(base) [\n    v1 = base + 1;\n    v2 = base + 2;\n    v3 = base + 3;\n    v4 = base + 4;\n    v5 = base + 5;\n    v6 = base + 6;\n    v7 = base + 7;\n    v8 = base + 8;\n    v9 = base + 9;\n    v10 = base + 42;\n    sum = 0;\n    loop i:100 = 0 .. 20 [\n        t1 = i + 1;\n        t2 = t1 + 2;\n        t3 = t2 + 3;\n        t4 = t3 + 4;\n        t5 = t4 + 5;\n        t6 = t5 + 6;\n        t7 = t6 + 7;\n        t8 = t7 + 8;\n        sum = sum + (t8 - t7);\n    ]\n    pick v10 == base + 42 [ ret 42; ]\n    ret 0;\n]\nfn main() [ ret test_alloc(0); ]"
     b5_path = os.path.join(work_dir, "bug5.sinc")
     b5_safe = os.path.join(work_dir, "bug5.safe")
     b5_elf = os.path.join(work_dir, "bug5.elf")

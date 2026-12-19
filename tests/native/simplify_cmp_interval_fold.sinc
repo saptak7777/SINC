@@ -5,7 +5,7 @@ extern fn mmap!();
 
 fn main!() [
     raw_p = mmap!(0, 4096, 3, 34, -1, 0);
-    if (raw_p < 1) [
+    pick raw_p < 1 [
         ret 1;
     ]
         buf:8@ = raw_p~;
@@ -17,7 +17,7 @@ fn main!() [
     ok = (s < 7) & ((s > 6) == 0) & ((s == 8) == 0) & ((s != 9) == 1);
     res = ok * 42;
     d = x - y;
-    if (d < 0) [
+    pick d < 0 [
         ret res;
     ]
     ret 1;

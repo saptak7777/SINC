@@ -148,7 +148,7 @@ fn sys_clock_gettime!(clk_id, ts_ptr) [
 
 fn sys_clock_ns!(ts_buf) [
     rc = clock_gettime!(CLOCK_MONOTONIC, ts_buf, 0);
-    if (rc < 0) [
+    pick rc < 0 [
         ret rc;
     ]
     ret (ts_buf@[0] * 1000000000) + ts_buf@[1];

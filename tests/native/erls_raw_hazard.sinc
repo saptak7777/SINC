@@ -2,7 +2,7 @@
 // Regression (A1): ERLS multi-SELECT block must execute chronologically without stale pre-if reads
 fn f(c, a, x) [
     y = 0;
-    if (c != 0) [
+    pick c != 0 [
         x = a;
         y = x + 1;
     ]
@@ -11,7 +11,7 @@ fn f(c, a, x) [
 
 fn f_redef(c, a) [
     y = 0;
-    if (c != 0) [
+    pick c != 0 [
         x = a;
         a = 99;
         y = x + 1;
@@ -28,7 +28,7 @@ fn main() [
         a = 5;
         x = 100;
     ]
-    if (f_redef(c, a) != 105) [
+    pick f_redef(c, a) != 105 [
         ret 1;
     ]
     ret f(c, a, x);

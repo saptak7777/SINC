@@ -2,11 +2,7 @@
 // REQUIRE_INSN: cmov
 // Test: Branchless CMOV flattening with safe constant division in candidate arm
 fn compute_div(c, x) [
-    res = x / 2;
-    if (c > 0) [
-        res = x / 4;
-    ]
-    ret res;
+    ret pick (x / 2) [ x / 4 [ c > 0 ] ];
 ]
 
 fn main() [

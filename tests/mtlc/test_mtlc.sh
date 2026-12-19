@@ -159,7 +159,7 @@ check_exit "RO Reduce Gate (write_mask==0, out=0): Parity Exit 0" 0 "$BUILD_DIR/
 # Intra-Thread & Host Compile-Time Trinity Safety Gates
 printf 'fn bad(p) [\n    p@[0] = 1;\n    ret 0;\n]\nfn main() [ ret 0; ]\n' > "$BUILD_DIR/tr_pure_store.sinc"
 printf 'fn imp!(x) [ ret x; ]\nfn bad(x) [\n    ret imp!(x);\n]\nfn main() [ ret 0; ]\n' > "$BUILD_DIR/tr_pure_call.sinc"
-printf 'extern fn mmap!();\nfn main!() [\n    raw_p = mmap!(0, 4096, 3, 34, -1, 0);\n    if (raw_p < 1) [\n        ret 1;\n    ]\n    x:64@ = raw_p~;\n    y = x;\n    ret y@[0];\n]\n' > "$BUILD_DIR/tr_linear.sinc"
+printf 'extern fn mmap!();\nfn main!() [\n    raw_p = mmap!(0, 4096, 3, 34, -1, 0);\n    pick raw_p < 1 [\n        ret 1;\n    ]\n    x:64@ = raw_p~;\n    y = x;\n    ret y@[0];\n]\n' > "$BUILD_DIR/tr_linear.sinc"
 printf 'fn bad!(b:512@) [\n    b@[512] = 7;\n    ret 0;\n]\nfn main() [ ret 0; ]\n' > "$BUILD_DIR/tr_bounds.sinc"
 cat "$ROOT_DIR/steel/sys/sys.sinc" \
     "$ROOT_DIR/steel/sys/arena.sinc" \

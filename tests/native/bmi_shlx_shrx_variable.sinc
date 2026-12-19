@@ -25,7 +25,7 @@ fn main() [
     z = -100;
     shift_sar = 2;
     t3 = test_variable_sar(z, shift_sar);
-    if (t3 != -25) [
+    pick t3 != -25 [
         ret 99; // FAILS: >> emits shrx (logical shift) instead of sarx (arithmetic shift)
     ]
 

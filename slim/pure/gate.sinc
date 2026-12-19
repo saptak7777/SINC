@@ -6,7 +6,7 @@
 // ==========================================
 
 fn slim_eval_trace!(diag_buf, trace_count, name_ptr, name_len) [
-    if (trace_count == 0) [
+    pick trace_count == 0 [
         diag_emit_tag!(diag_buf, TAG_UNVERIFIED, 0, name_ptr, name_len);
         ret 1;
     ]
@@ -34,7 +34,7 @@ fn slim_eval_trace!(diag_buf, trace_count, name_ptr, name_len) [
 ]
 
 fn slim_eval_bench!(diag_buf, current_cycles, baseline_ceiling, name_ptr, name_len) [
-    if (current_cycles > baseline_ceiling) [
+    pick current_cycles > baseline_ceiling [
         diag_emit_tag!(diag_buf, TAG_REGRESSION, 0, name_ptr, name_len);
         ret 1;
     ]

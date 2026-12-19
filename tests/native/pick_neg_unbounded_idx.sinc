@@ -1,0 +1,12 @@
+// COMPILE_ERROR: 15
+extern fn mmap!();
+
+fn bad(h:8@, c, y) [
+    idx = pick y [ 3 [ c ] ];
+    ret h@[idx];
+]
+
+fn main!() [
+    ret 0;
+]
+

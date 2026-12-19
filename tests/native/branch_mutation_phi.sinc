@@ -9,7 +9,7 @@ fn helper(x) [
 
 fn compute_branch(val, flag) [
     x = val + 10;
-    if (flag > 0) [
+    pick flag > 0 [
         x = x + 15;
     ]
     ret x + 7;

@@ -82,49 +82,43 @@ fn utf8_to_trg_buf!(src_buf, src_len, out_buf, lut) [
     in_comment = 0;
     loop i:10000000 = 0 .. src_len [
         b = src_buf@1[i];
-        if (in_comment == 0) [
-            if (b == 47) [
-                if ((i + 1) < src_len) [
+        pick in_comment == 0 [
+            pick b == 47 [
+                pick (i + 1) < src_len [
                     nb = src_buf@1[i + 1];
-                    if (nb == 47) [
+                    pick nb == 47 [
                         in_comment = 1;
                     ]
-                    if (nb == 42) [
+                    pick nb == 42 [
                         in_comment = 2;
                     ]
                 ]
             ]
-        ] else [
-            if (in_comment == 1) [
-                if (b == 10) [
-                    in_comment = 0;
-                ]
-            ] else [
-                if (b == 42) [
-                    if ((i + 1) < src_len) [
-                        nb = src_buf@1[i + 1];
-                        if (nb == 47) [
-                            in_comment = 3;
-                        ]
-                    ]
-                ]
+        ], in_comment == 1 [
+            pick b == 10 [
+                in_comment = 0;
+            ]
+        ], b == 42 [
+        pick (i + 1) < src_len [
+            nb = src_buf@1[i + 1];
+            pick nb == 47 [
+                in_comment = 3;
             ]
         ]
+        ]
         tb = lut@[b];
-        if (tb < 0) [
-            if (b == 13) [
+        pick tb < 0 [
+            pick b == 13 [
                 tb = 241;
-            ] else [
-                if (in_comment != 0) [
-                    tb = 240;
-                ] else [
-                    sys_exit!(21);
-                ]
+            ], in_comment != 0 [
+                tb = 240;
+            ], _ [
+                sys_exit!(21);
             ]
         ]
         payload@1[i] = tb;
-        if (in_comment == 3) [
-            if (b == 47) [
+        pick in_comment == 3 [
+            pick b == 47 [
                 in_comment = 0;
             ]
         ]

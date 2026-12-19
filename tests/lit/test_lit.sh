@@ -53,7 +53,7 @@ test_gate "Gate 2: Nonexistent File Guard (exit 2)" 2 "$LIT" "$BUILD_DIR/nonexis
 # Gate 3: Bad Magic Rejection (exit 3)
 cat << 'EOF' > "$BUILD_DIR/fib.sinc"
 fn fib(n) [
-    if (n < 2) [ ret n; ]
+    pick n < 2 [ ret n; ]
     ret fib(n - 1) + fib(n - 2);
 ]
 
@@ -161,29 +161,29 @@ cat << 'EOF' > "$BUILD_DIR/io_runner.sinc"
 fn main!(argc, argv_ptr) [
     path = argv_ptr@[1];
     fd_w = sys_open_write!(path);
-    if (fd_w < 0) [
+    pick fd_w < 0 [
         sys_exit!(1);
     ]
     buf = argv_ptr;
     buf@[0] = 123456789;
     w = sys_write!(fd_w, buf, 8);
     sys_close!(fd_w);
-    if (w != 8) [
+    pick w != 8 [
         sys_exit!(2);
     ]
 
     fd_r = sys_open_read!(path);
-    if (fd_r < 0) [
+    pick fd_r < 0 [
         sys_exit!(3);
     ]
     buf@[0] = 0;
     r = sys_read!(fd_r, buf, 8);
     sys_close!(fd_r);
-    if (r != 8) [
+    pick r != 8 [
         sys_exit!(4);
     ]
 
-    if (buf@[0] != 123456789) [
+    pick buf@[0] != 123456789 [
         sys_exit!(5);
     ]
     sys_exit!(42);

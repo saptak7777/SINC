@@ -29,7 +29,7 @@ echo "========================================================================="
 # 1. Compile Impure Target with ADD operation
 cat << 'EOF' > "$BUILD_DIR/target.sinc"
 fn compute!(a, b) [
-    if (a < 0) [
+    pick a < 0 [
         ret 0;
     ]
     ret a + b;

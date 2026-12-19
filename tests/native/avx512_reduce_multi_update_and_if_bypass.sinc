@@ -5,9 +5,9 @@ extern fn mmap!();
 
 fn if_bypass(flag) [
     acc = 100;
-    if (flag == 1) [
+    pick flag == 1 [
         acc = 200;
-    ] else [
+    ], _ [
         loop i:16 = 0 .. 16 [
             acc = acc + i + 1;
         ]
@@ -25,17 +25,17 @@ fn run_dual_arr!(arr:16@, brr:16@) [
         acc2 = acc2 + arr@[m];
         acc2 = acc2 + brr@[m];
     ]
-    if (acc2 != 379) [
+    pick acc2 != 379 [
         ret 3;
     ]
     ret 42;
 ]
 
 fn main!() [
-    if (if_bypass(1) != 200) [
+    pick if_bypass(1) != 200 [
         ret 1;
     ]
-    if (if_bypass(0) != 236) [
+    pick if_bypass(0) != 236 [
         ret 2;
     ]
         arr:16@ = mmap!(0, 4096, 3, 34, -1, 0)~;

@@ -27,7 +27,6 @@ deps [
     sinc/pure/vectorizer.sinc;
     sinc/pure/unroll.sinc;
     sinc/pure/simplify.sinc;
-    sinc/pure/erls.sinc;
     sinc/pure/dce.sinc;
     sinc/pure/x86_64.sinc;
     sinc/pure/allocator.sinc;

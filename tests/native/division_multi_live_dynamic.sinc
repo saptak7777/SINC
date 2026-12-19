@@ -9,7 +9,7 @@ fn helper(x) [
 ]
 
 fn compute_multi(a, b, c, d, e, denom) [
-    if (denom == 0) [
+    pick denom == 0 [
         ret 0;
     ]
     v1 = a + 1;

@@ -4,9 +4,9 @@ fn bench_tree_traverse() [
     loop i:100000000 = 0 .. 100000000 [
         left = (curr * 2) & 1023;
         right = (left + 1) & 1023;
-        if ((curr & 1) == 0) [
+        pick (curr & 1) == 0 [
             curr = left + 1;
-        ] else [
+        ], _ [
             curr = right + 2;
         ]
         acc = acc + curr;

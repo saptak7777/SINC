@@ -23,7 +23,7 @@ fn arena_alloc!(arena, bytes) [
     current_next = arena.ARENA_NEXT;
     limit = arena.ARENA_LIMIT;
     
-    if (current_next + aligned_bytes > limit) [
+    pick current_next + aligned_bytes > limit [
         // Out of memory return null address (0)
         ret 0;
     ]

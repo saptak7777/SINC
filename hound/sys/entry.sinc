@@ -17,7 +17,7 @@ fn hound_session!(arena, target_path) [
     raw_termios   = arena_alloc_words!(arena, 5);
     saved_termios = arena_alloc_words!(arena, 5);
     tty_active    = 0;
-    if (steel_tty_raw!(raw_termios, saved_termios) == 0) [
+    pick steel_tty_raw!(raw_termios, saved_termios) == 0 [
         tty_active = 1;
     ]
     
@@ -41,21 +41,21 @@ fn hound_session!(arena, target_path) [
     loop frame:1000 = 0 .. 1000 [
         // Read 1 key from stdin (instant single key in raw mode)
         k_res = sys_read!(0, key_buf, 1);
-        if (k_res > 0) [
+        pick k_res > 0 [
             key = key_buf@[0] & 255;
-            if (key == 32) [ // [Space] Advance Clock
+            pick key == 32 [ // [Space] Advance Clock
                 steel_proc_step!(0);
                 state_ctx@[4] = state_ctx@[4] + 1;
                 flushed_len = hud_render_all!(arena, hud_buf, regs_buf, state_ctx);
                 sys_write!(1, hud_buf, flushed_len);
             ]
-            if (key == 99) [ // [C] Continue
+            pick key == 99 [ // [C] Continue
                 state_ctx@[4] = state_ctx@[4] + 10;
                 flushed_len = hud_render_all!(arena, hud_buf, regs_buf, state_ctx);
                 sys_write!(1, hud_buf, flushed_len);
             ]
-            if (key == 113) [ // [Q] Quit
-                if (tty_active != 0) [
+            pick key == 113 [ // [Q] Quit
+                pick tty_active != 0 [
                     steel_tty_cooked!(saved_termios);
                 ]
                 sys_exit!(0);
@@ -63,7 +63,7 @@ fn hound_session!(arena, target_path) [
         ]
     ]
 
-    if (tty_active != 0) [
+    pick tty_active != 0 [
         steel_tty_cooked!(saved_termios);
     ]
     ret 0;
@@ -76,7 +76,7 @@ fn main!(argc, argv_ptr) [
 
     // 2. Read CLI Target Path
     target_path = 0;
-    if (argc > 1) [
+    pick argc > 1 [
         target_path = get_argv!()@[1];
     ]
 

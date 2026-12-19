@@ -37,16 +37,16 @@ fn slim_audit_statements!(arena, src_tape, tape_len, diag_buf, sym_reg) [
 
     i = 0;
     loop step:10000000 = 0 .. tape_len [
-        if (i < tape_len) [
+        pick i < tape_len [
             ch = src_tape@1[i];
-            if (ch == 10) [
+            pick ch == 10 [
                 curr_line = curr_line + 1;
             ]
 
-            if ((file_count > 1) & (file_table != 0)) [
+            pick (file_count > 1) & (file_table != 0) [
                 f_end_idx = (curr_file * 4) + 3;
                 f_end = file_table@[f_end_idx];
-                if ((!(i < f_end)) & ((curr_file + 1) < file_count)) [
+                pick (!(i < f_end)) & ((curr_file + 1) < file_count) [
                     curr_file = curr_file + 1;
                     curr_line = 1;
                 ]
@@ -54,17 +54,17 @@ fn slim_audit_statements!(arena, src_tape, tape_len, diag_buf, sym_reg) [
 
             is_comment = 0;
             // Skip comments
-            if ((ch == 47) & ((i + 1) < tape_len)) [
-                if (src_tape@1[i + 1] == 47) [
+            pick (ch == 47) & ((i + 1) < tape_len) [
+                pick src_tape@1[i + 1] == 47 [
                     is_comment = 1;
                     sc_active = 1;
                     loop sc:1000000 = 0 .. tape_len [
-                        if (sc_active == 1) [
-                            if (i < tape_len) [
-                                if (src_tape@1[i] == 10) [
+                        pick sc_active == 1 [
+                            pick i < tape_len [
+                                pick src_tape@1[i] == 10 [
                                     curr_line = curr_line + 1;
                                     sc_active = 0;
-                                ] else [
+                                ], _ [
                                     i = i + 1;
                                 ]
                             ]
@@ -73,81 +73,77 @@ fn slim_audit_statements!(arena, src_tape, tape_len, diag_buf, sym_reg) [
                 ]
             ]
 
-            if (is_comment == 1) [
+            pick is_comment == 1 [
                 i = i + 1;
-            ] else [
+            ], _ [
                 // Check operators for [TAG: LAZY]
                 is_op = 0;
-                if ((ch == 43) | (ch == 42) | (ch == 37)) [
+                pick (ch == 43) | (ch == 42) | (ch == 37) [
                     is_op = 1;
                 ]
-                if (ch == 45) [
-                    if ((i + 1) < tape_len) [
-                        if (src_tape@1[i + 1] != 62) [
+                pick ch == 45 [
+                    pick (i + 1) < tape_len [
+                        pick src_tape@1[i + 1] != 62 [
                             is_op = 1;
                         ]
-                    ] else [
+                    ], _ [
                         is_op = 1;
                     ]
                 ]
-                if (ch == 47) [
-                    if ((i + 1) < tape_len) [
-                        if (src_tape@1[i + 1] != 47) [
+                pick ch == 47 [
+                    pick (i + 1) < tape_len [
+                        pick src_tape@1[i + 1] != 47 [
                             is_op = 1;
                         ]
-                    ] else [
+                    ], _ [
                         is_op = 1;
                     ]
                 ]
-                if (ch == 60) [
-                    if ((i + 1) < tape_len) [
+                pick ch == 60 [
+                    pick (i + 1) < tape_len [
                         next_c = src_tape@1[i + 1];
-                        if (next_c == 60) [
+                        pick next_c == 60 [
                             i = i + 1;
-                        ] else [
-                            if (next_c != 61) [
-                                is_op = 1;
-                            ]
+                        ], next_c != 61 [
+                        is_op = 1;
                         ]
-                    ] else [
+                    ], _ [
                         is_op = 1;
                     ]
                 ]
-                if (ch == 62) [
-                    if ((i + 1) < tape_len) [
+                pick ch == 62 [
+                    pick (i + 1) < tape_len [
                         next_c = src_tape@1[i + 1];
-                        if (next_c == 62) [
+                        pick next_c == 62 [
                             i = i + 1;
-                        ] else [
-                            if (next_c != 61) [
-                                is_op = 1;
-                            ]
+                        ], next_c != 61 [
+                        is_op = 1;
                         ]
-                    ] else [
+                    ], _ [
                         is_op = 1;
                     ]
                 ]
 
-                if (is_op == 1) [
+                pick is_op == 1 [
                     op_count = op_count + 1;
                 ]
 
                 // Track call nesting with '(' and ')'
-                if (ch == 40) [
+                pick ch == 40 [
                     call_nesting = call_nesting + 1;
-                    if (call_nesting > max_call_nesting) [
+                    pick call_nesting > max_call_nesting [
                         max_call_nesting = call_nesting;
                     ]
                 ]
-                if (ch == 41) [
-                    if (call_nesting > 0) [
+                pick ch == 41 [
+                    pick call_nesting > 0 [
                         call_nesting = call_nesting - 1;
                     ]
                 ]
 
                 // Semicolon ';' or block open '[' ends expression
-                if ((ch == 59) | (ch == 91)) [
-                    if ((op_count > 4) | (max_call_nesting > 2)) [
+                pick (ch == 59) | (ch == 91) [
+                    pick (op_count > 4) | (max_call_nesting > 2) [
                         diag_buf@[452] = curr_file;
                         diag_emit_tag!(diag_buf, TAG_LAZY, curr_line, 0, 0);
                         violations = violations + 1;
@@ -156,7 +152,7 @@ fn slim_audit_statements!(arena, src_tape, tape_len, diag_buf, sym_reg) [
                     call_nesting = 0;
                     max_call_nesting = 0;
                 ]
-                if (ch == 93) [
+                pick ch == 93 [
                     op_count = 0;
                     call_nesting = 0;
                     max_call_nesting = 0;
@@ -164,21 +160,21 @@ fn slim_audit_statements!(arena, src_tape, tape_len, diag_buf, sym_reg) [
 
             // Check for [TAG: RAWDATA]: '==' or '!=' followed by literal 65535, 4294967295, -1, or > 255
             is_cmp = 0;
-            if (((ch == 61) | (ch == 33)) & ((i + 1) < tape_len)) [
-                if (src_tape@1[i + 1] == 61) [
+            pick ((ch == 61) | (ch == 33)) & ((i + 1) < tape_len) [
+                pick src_tape@1[i + 1] == 61 [
                     is_cmp = 1;
                 ]
             ]
 
-            if (is_cmp == 1) [
+            pick is_cmp == 1 [
                 rpos = i + 2;
                 rsp = 1;
                 loop rs:8 = 0 .. 8 [
-                    if (rsp == 1) [
-                        if (rpos < tape_len) [
-                            if (src_tape@1[rpos] == 32) [
+                    pick rsp == 1 [
+                        pick rpos < tape_len [
+                            pick src_tape@1[rpos] == 32 [
                                 rpos = rpos + 1;
-                            ] else [
+                            ], _ [
                                 rsp = 0;
                             ]
                         ]
@@ -187,7 +183,7 @@ fn slim_audit_statements!(arena, src_tape, tape_len, diag_buf, sym_reg) [
 
                 num_val = 0;
                 is_neg  = 0;
-                if ((rpos < tape_len) & (src_tape@1[rpos] == 45)) [
+                pick (rpos < tape_len) & (src_tape@1[rpos] == 45) [
                     is_neg = 1;
                     rpos = rpos + 1;
                 ]
@@ -195,13 +191,13 @@ fn slim_audit_statements!(arena, src_tape, tape_len, diag_buf, sym_reg) [
                 num_len = 0;
                 nd = 1;
                 loop nl:12 = 0 .. 12 [
-                    if (nd == 1) [
-                        if ((rpos + nl) < tape_len) [
+                    pick nd == 1 [
+                        pick (rpos + nl) < tape_len [
                             dc = src_tape@1[rpos + nl];
-                            if ((!(dc < 48)) & (dc < 58)) [
+                            pick (!(dc < 48)) & (dc < 58) [
                                 num_val = (num_val * 10) + (dc - 48);
                                 num_len = num_len + 1;
-                            ] else [
+                            ], _ [
                                 nd = 0;
                             ]
                         ]
@@ -209,54 +205,54 @@ fn slim_audit_statements!(arena, src_tape, tape_len, diag_buf, sym_reg) [
                 ]
 
                 is_raw = 0;
-                if (num_len > 0) [
-                    if (num_val == 65535) [
+                pick num_len > 0 [
+                    pick num_val == 65535 [
                         is_raw = 1;
                     ]
-                    if (num_val == 4294967295) [
+                    pick num_val == 4294967295 [
                         is_raw = 1;
                     ]
-                    if ((is_neg == 1) & (num_val == 1)) [
+                    pick (is_neg == 1) & (num_val == 1) [
                         is_raw = 1;
                     ]
-                    if ((is_neg == 0) & (num_val > 255)) [
+                    pick (is_neg == 0) & (num_val > 255) [
                         is_raw = 1;
                     ]
                 ]
 
-                if (is_raw == 0) [
-                    if (i > 0) [
+                pick is_raw == 0 [
+                    pick i > 0 [
                         lpos = i - 1;
                         lsp = 1;
                         loop ls:8 = 0 .. 8 [
-                            if (lsp == 1) [
-                                if (src_tape@1[lpos] == 32) [
-                                    if (lpos > 0) [
+                            pick lsp == 1 [
+                                pick src_tape@1[lpos] == 32 [
+                                    pick lpos > 0 [
                                         lpos = lpos - 1;
-                                    ] else [
+                                    ], _ [
                                         lsp = 0;
                                     ]
-                                ] else [
+                                ], _ [
                                     lsp = 0;
                                 ]
                             ]
                         ]
 
                         lc = src_tape@1[lpos];
-                        if ((!(lc < 48)) & (lc < 58)) [
+                        pick (!(lc < 48)) & (lc < 58) [
                             l_end = lpos;
                             l_start = lpos;
                             lw = 1;
                             loop lwd:12 = 0 .. 12 [
-                                if (lw == 1) [
-                                    if (l_start > 0) [
+                                pick lw == 1 [
+                                    pick l_start > 0 [
                                         pc = src_tape@1[l_start - 1];
-                                        if ((!(pc < 48)) & (pc < 58)) [
+                                        pick (!(pc < 48)) & (pc < 58) [
                                             l_start = l_start - 1;
-                                        ] else [
+                                        ], _ [
                                             lw = 0;
                                         ]
-                                    ] else [
+                                    ], _ [
                                         lw = 0;
                                     ]
                                 ]
@@ -264,42 +260,40 @@ fn slim_audit_statements!(arena, src_tape, tape_len, diag_buf, sym_reg) [
 
                             is_ident = 0;
                             l_neg = 0;
-                            if (l_start > 0) [
+                            pick l_start > 0 [
                                 bc = src_tape@1[l_start - 1];
-                                if (bc == 45) [
+                                pick bc == 45 [
                                     l_neg = 1;
-                                    if (l_start > 1) [
+                                    pick l_start > 1 [
                                         bbc = src_tape@1[l_start - 2];
-                                        if (slim_is_ident_char(bbc) == 1) [
+                                        pick slim_is_ident_char(bbc) == 1 [
                                             is_ident = 1;
                                         ]
                                     ]
-                                ] else [
-                                    if (slim_is_ident_char(bc) == 1) [
-                                        is_ident = 1;
-                                    ]
+                                ], slim_is_ident_char(bc) == 1 [
+                                is_ident = 1;
                                 ]
                             ]
 
-                            if (is_ident == 0) [
+                            pick is_ident == 0 [
                                 lnum_val = 0;
                                 loop pk:12 = 0 .. 12 [
                                     idx = l_start + pk;
-                                    if (!(idx > l_end)) [
+                                    pick !(idx > l_end) [
                                         dc = src_tape@1[idx];
                                         lnum_val = (lnum_val * 10) + (dc - 48);
                                     ]
                                 ]
-                                if (lnum_val == 65535) [
+                                pick lnum_val == 65535 [
                                     is_raw = 1;
                                 ]
-                                if (lnum_val == 4294967295) [
+                                pick lnum_val == 4294967295 [
                                     is_raw = 1;
                                 ]
-                                if ((l_neg == 1) & (lnum_val == 1)) [
+                                pick (l_neg == 1) & (lnum_val == 1) [
                                     is_raw = 1;
                                 ]
-                                if ((l_neg == 0) & (lnum_val > 255)) [
+                                pick (l_neg == 0) & (lnum_val > 255) [
                                     is_raw = 1;
                                 ]
                             ]
@@ -307,7 +301,7 @@ fn slim_audit_statements!(arena, src_tape, tape_len, diag_buf, sym_reg) [
                     ]
                 ]
 
-                if (is_raw == 1) [
+                pick is_raw == 1 [
                     diag_buf@[452] = curr_file;
                     diag_emit_tag!(diag_buf, TAG_RAWDATA, curr_line, 0, 0);
                     violations = violations + 1;
@@ -315,17 +309,17 @@ fn slim_audit_statements!(arena, src_tape, tape_len, diag_buf, sym_reg) [
             ]
 
             // Check identifiers for call sites, [FOSSIL], [SPLINTER]
-            if (slim_is_ident_char(ch) == 1) [
+            pick slim_is_ident_char(ch) == 1 [
                 id_ptr = src_tape + i;
                 id_len = 0;
                 ida = 1;
                 loop idl:128 = 0 .. 128 [
-                    if (ida == 1) [
-                        if ((i + idl) < tape_len) [
+                    pick ida == 1 [
+                        pick (i + idl) < tape_len [
                             idc = src_tape@1[i + idl];
-                            if (slim_is_ident_char(idc) == 1) [
+                            pick slim_is_ident_char(idc) == 1 [
                                 id_len = id_len + 1;
-                            ] else [
+                            ], _ [
                                 ida = 0;
                             ]
                         ]
@@ -334,8 +328,8 @@ fn slim_audit_statements!(arena, src_tape, tape_len, diag_buf, sym_reg) [
 
                 // Check if preceded by 'fn '
                 is_decl = 0;
-                if (i > 2) [
-                    if ((src_tape@1[i - 3] == 102) & (src_tape@1[i - 2] == 110) & (src_tape@1[i - 1] == 32)) [
+                pick i > 2 [
+                    pick (src_tape@1[i - 3] == 102) & (src_tape@1[i - 2] == 110) & (src_tape@1[i - 1] == 32) [
                         is_decl = 1;
                     ]
                 ]
@@ -343,24 +337,24 @@ fn slim_audit_statements!(arena, src_tape, tape_len, diag_buf, sym_reg) [
                 // Call site detection: followed by '(' or '!('
                 after_id = i + id_len;
                 is_call = 0;
-                if (after_id < tape_len) [
-                    if (src_tape@1[after_id] == 40) [
+                pick after_id < tape_len [
+                    pick src_tape@1[after_id] == 40 [
                         is_call = 1;
                     ]
-                    if ((src_tape@1[after_id] == 33) & ((after_id + 1) < tape_len)) [
-                        if (src_tape@1[after_id + 1] == 40) [
+                    pick (src_tape@1[after_id] == 33) & ((after_id + 1) < tape_len) [
+                        pick src_tape@1[after_id + 1] == 40 [
                             is_call = 1;
                         ]
                     ]
                 ]
 
-                if ((is_call == 1) & (is_decl == 0)) [
-                    if (func_count > 0) [
+                pick (is_call == 1) & (is_decl == 0) [
+                    pick func_count > 0 [
                         loop fi:2048 = 0 .. func_count [
                             foff = fi * FUNC_REC_WORDS;
                             f_ptr = func_table@[(foff + FUNC_REC_PTR)];
                             f_len = func_table@[(foff + FUNC_REC_LEN)];
-                            if (slim_names_match!(f_ptr, f_len, id_ptr, id_len) == 1) [
+                            pick slim_names_match!(f_ptr, f_len, id_ptr, id_len) == 1 [
                                 func_table@[(foff + FUNC_REC_CALLED)] = 1;
                             ]
                         ]
@@ -369,15 +363,15 @@ fn slim_audit_statements!(arena, src_tape, tape_len, diag_buf, sym_reg) [
 
                 // Check for assignment: [FOSSIL] and [SPLINTER]
                 // Only if identifier is valid start (a-z, A-Z, _)
-                if (slim_is_ident_start(ch) == 1) [
+                pick slim_is_ident_start(ch) == 1 [
                     apos = i + id_len;
                     spa = 1;
                     loop sp:32 = 0 .. 32 [
-                        if (spa == 1) [
-                            if (apos < tape_len) [
-                                if (src_tape@1[apos] == 32) [
+                        pick spa == 1 [
+                            pick apos < tape_len [
+                                pick src_tape@1[apos] == 32 [
                                     apos = apos + 1;
-                                ] else [
+                                ], _ [
                                     spa = 0;
                                 ]
                             ]
@@ -385,26 +379,26 @@ fn slim_audit_statements!(arena, src_tape, tape_len, diag_buf, sym_reg) [
                     ]
 
                     is_assign = 0;
-                    if (apos < tape_len) [
-                        if (src_tape@1[apos] == 61) [
-                            if ((apos + 1) < tape_len) [
-                                if (src_tape@1[apos + 1] != 61) [
+                    pick apos < tape_len [
+                        pick src_tape@1[apos] == 61 [
+                            pick (apos + 1) < tape_len [
+                                pick src_tape@1[apos + 1] != 61 [
                                     is_assign = 1;
                                 ]
                             ]
                         ]
                     ]
 
-                    if (is_assign == 1) [
+                    pick is_assign == 1 [
                         // Check for [FOSSIL]: x = x;
                         rhs_pos = apos + 1;
                         rspa = 1;
                         loop rsp:32 = 0 .. 32 [
-                            if (rspa == 1) [
-                                if (rhs_pos < tape_len) [
-                                    if (src_tape@1[rhs_pos] == 32) [
+                            pick rspa == 1 [
+                                pick rhs_pos < tape_len [
+                                    pick src_tape@1[rhs_pos] == 32 [
                                         rhs_pos = rhs_pos + 1;
-                                    ] else [
+                                    ], _ [
                                         rspa = 0;
                                     ]
                                 ]
@@ -414,37 +408,37 @@ fn slim_audit_statements!(arena, src_tape, tape_len, diag_buf, sym_reg) [
                         rhs_len = 0;
                         ra = 1;
                         loop rl:128 = 0 .. 128 [
-                            if (ra == 1) [
-                                if ((rhs_pos + rl) < tape_len) [
+                            pick ra == 1 [
+                                pick (rhs_pos + rl) < tape_len [
                                     rc = src_tape@1[rhs_pos + rl];
-                                    if (slim_is_ident_char(rc) == 1) [
+                                    pick slim_is_ident_char(rc) == 1 [
                                         rhs_len = rhs_len + 1;
-                                    ] else [
+                                    ], _ [
                                         ra = 0;
                                     ]
                                 ]
                             ]
                         ]
 
-                        if (rhs_len > 0) [
+                        pick rhs_len > 0 [
                             after_rhs = rhs_pos + rhs_len;
                             arsa = 1;
                             loop asp:16 = 0 .. 16 [
-                                if (arsa == 1) [
-                                    if (after_rhs < tape_len) [
-                                        if (src_tape@1[after_rhs] == 32) [
+                                pick arsa == 1 [
+                                    pick after_rhs < tape_len [
+                                        pick src_tape@1[after_rhs] == 32 [
                                             after_rhs = after_rhs + 1;
-                                        ] else [
+                                        ], _ [
                                             arsa = 0;
                                         ]
                                     ]
                                 ]
                             ]
 
-                            if (after_rhs < tape_len) [
-                                if (src_tape@1[after_rhs] == 59) [
+                            pick after_rhs < tape_len [
+                                pick src_tape@1[after_rhs] == 59 [
                                     rhs_ptr = src_tape + rhs_pos;
-                                    if (slim_names_match!(id_ptr, id_len, rhs_ptr, rhs_len) == 1) [
+                                    pick slim_names_match!(id_ptr, id_len, rhs_ptr, rhs_len) == 1 [
                                         diag_buf@[452] = curr_file;
                                         diag_emit_tag!(diag_buf, TAG_FOSSIL, curr_line, id_ptr, id_len);
                                         violations = violations + 1;
@@ -454,15 +448,15 @@ fn slim_audit_statements!(arena, src_tape, tape_len, diag_buf, sym_reg) [
                         ]
 
                         // Check for [SPLINTER]: x = 0;
-                        if ((apos + 3) < tape_len) [
-                            if ((src_tape@1[apos + 0] == 61) & (src_tape@1[apos + 1] == 32) & (src_tape@1[apos + 2] == 48) & (src_tape@1[apos + 3] == 59)) [
-                                if ((last_zero_len > 0) & ((curr_line - last_zero_line) < 2)) [
+                        pick (apos + 3) < tape_len [
+                            pick (src_tape@1[apos + 0] == 61) & (src_tape@1[apos + 1] == 32) & (src_tape@1[apos + 2] == 48) & (src_tape@1[apos + 3] == 59) [
+                                pick (last_zero_len > 0) & ((curr_line - last_zero_line) < 2) [
                                     is_same = slim_names_match!(id_ptr, id_len, last_zero_ptr, last_zero_len);
-                                    if (is_same == 0) [
+                                    pick is_same == 0 [
                                         pref_len = slim_common_prefix_len!(id_ptr, id_len, last_zero_ptr, last_zero_len);
-                                        if (pref_len > 3) [
+                                        pick pref_len > 3 [
                                             is_slice = slim_is_slice_pair!(id_ptr, id_len, last_zero_ptr, last_zero_len);
-                                            if (is_slice == 0) [
+                                            pick is_slice == 0 [
                                                 diag_buf@[452] = curr_file;
                                                 diag_emit_tag!(diag_buf, TAG_SPLINTER, curr_line, id_ptr, id_len);
                                                 violations = violations + 1;
@@ -479,7 +473,7 @@ fn slim_audit_statements!(arena, src_tape, tape_len, diag_buf, sym_reg) [
                 ]
 
                 i = i + id_len;
-            ] else [
+            ], _ [
                 i = i + 1;
             ]
             ]
@@ -509,32 +503,32 @@ fn slim_audit_wrappers!(arena, src_tape, tape_len, diag_buf, sym_reg) [
     root_depth = 0;
     i = 0;
     loop step:10000000 = 0 .. tape_len [
-        if (i < tape_len) [
+        pick i < tape_len [
             ch = src_tape@1[i];
-            if (ch == 10) [
+            pick ch == 10 [
                 curr_line = curr_line + 1;
             ]
 
-            if ((file_count > 1) & (file_table != 0)) [
+            pick (file_count > 1) & (file_table != 0) [
                 f_end_idx = (curr_file * 4) + 3;
                 f_end = file_table@[f_end_idx];
-                if ((!(i < f_end)) & ((curr_file + 1) < file_count)) [
+                pick (!(i < f_end)) & ((curr_file + 1) < file_count) [
                     curr_file = curr_file + 1;
                     curr_line = 1;
                 ]
             ]
 
             // Skip comments
-            if ((ch == 47) & ((i + 1) < tape_len)) [
-                if (src_tape@1[i + 1] == 47) [
+            pick (ch == 47) & ((i + 1) < tape_len) [
+                pick src_tape@1[i + 1] == 47 [
                     sc_active = 1;
                     loop sc:1000000 = 0 .. tape_len [
-                        if (sc_active == 1) [
-                            if (i < tape_len) [
-                                if (src_tape@1[i] == 10) [
+                        pick sc_active == 1 [
+                            pick i < tape_len [
+                                pick src_tape@1[i] == 10 [
                                     curr_line = curr_line + 1;
                                     sc_active = 0;
-                                ] else [
+                                ], _ [
                                     i = i + 1;
                                 ]
                             ]
@@ -543,67 +537,67 @@ fn slim_audit_wrappers!(arena, src_tape, tape_len, diag_buf, sym_reg) [
                 ]
             ]
 
-            if (ch == 91) [
+            pick ch == 91 [
                 root_depth = root_depth + 1;
             ]
-            if (ch == 93) [
-                if (root_depth > 0) [
+            pick ch == 93 [
+                pick root_depth > 0 [
                     root_depth = root_depth - 1;
                 ]
             ]
 
             // Detect 'fn ' at root depth
-            if ((root_depth == 0) & (ch == 102)) [
-                if ((i + 2) < tape_len) [
-                    if ((src_tape@1[i + 1] == 110) & (src_tape@1[i + 2] == 32)) [
+            pick (root_depth == 0) & (ch == 102) [
+                pick (i + 2) < tape_len [
+                    pick (src_tape@1[i + 1] == 110) & (src_tape@1[i + 2] == 32) [
                         is_fn_bnd = 1;
-                        if (i > 0) [
-                            if (slim_is_ident_char(src_tape@1[i - 1]) == 1) [
+                        pick i > 0 [
+                            pick slim_is_ident_char(src_tape@1[i - 1]) == 1 [
                                 is_fn_bnd = 0;
                             ]
                         ]
 
                         // Check if preceded by 'extern'
-                        if (is_fn_bnd == 1) [
+                        pick is_fn_bnd == 1 [
                             is_extern_decl = 0;
                             bk = i - 1;
                             bk_active = 1;
                             loop bkl:64 = 0 .. 64 [
-                                if (bk_active == 1) [
-                                    if (bk > 0) [
+                                pick bk_active == 1 [
+                                    pick bk > 0 [
                                         bkc = src_tape@1[bk];
-                                        if ((bkc == 32) | (bkc == 9) | (bkc == 10) | (bkc == 13)) [
+                                        pick (bkc == 32) | (bkc == 9) | (bkc == 10) | (bkc == 13) [
                                             bk = bk - 1;
-                                        ] else [
+                                        ], _ [
                                             bk_active = 0;
                                         ]
-                                    ] else [
+                                    ], _ [
                                         bk_active = 0;
                                     ]
                                 ]
                             ]
-                            if (bk > 4) [
-                                if ((src_tape@1[bk - 5] == 101) & (src_tape@1[bk - 4] == 120) & (src_tape@1[bk - 3] == 116) & (src_tape@1[bk - 2] == 101) & (src_tape@1[bk - 1] == 114) & (src_tape@1[bk] == 110)) [
+                            pick bk > 4 [
+                                pick (src_tape@1[bk - 5] == 101) & (src_tape@1[bk - 4] == 120) & (src_tape@1[bk - 3] == 116) & (src_tape@1[bk - 2] == 101) & (src_tape@1[bk - 1] == 114) & (src_tape@1[bk] == 110) [
                                     is_extern_decl = 1;
                                 ]
                             ]
 
-                            if (is_extern_decl == 0) [
+                            pick is_extern_decl == 0 [
                                 fn_line = curr_line;
                                 pos = i + 3;
 
                                 // Skip spaces
                                 sp_act = 1;
                                 loop spl:64 = 0 .. 64 [
-                                    if (sp_act == 1) [
-                                        if (pos < tape_len) [
+                                    pick sp_act == 1 [
+                                        pick pos < tape_len [
                                             spc = src_tape@1[pos];
-                                            if ((spc == 32) | (spc == 9) | (spc == 10) | (spc == 13)) [
-                                                if (spc == 10) [
+                                            pick (spc == 32) | (spc == 9) | (spc == 10) | (spc == 13) [
+                                                pick spc == 10 [
                                                     curr_line = curr_line + 1;
                                                 ]
                                                 pos = pos + 1;
-                                            ] else [
+                                            ], _ [
                                                 sp_act = 0;
                                             ]
                                         ]
@@ -615,12 +609,12 @@ fn slim_audit_wrappers!(arena, src_tape, tape_len, diag_buf, sym_reg) [
                                 fn_name_len = 0;
                                 fn_act = 1;
                                 loop fnl:128 = 0 .. 128 [
-                                    if (fn_act == 1) [
-                                        if (pos < tape_len) [
-                                            if (slim_is_ident_char(src_tape@1[pos]) == 1) [
+                                    pick fn_act == 1 [
+                                        pick pos < tape_len [
+                                            pick slim_is_ident_char(src_tape@1[pos]) == 1 [
                                                 fn_name_len = fn_name_len + 1;
                                                 pos = pos + 1;
-                                            ] else [
+                                            ], _ [
                                                 fn_act = 0;
                                             ]
                                         ]
@@ -632,12 +626,12 @@ fn slim_audit_wrappers!(arena, src_tape, tape_len, diag_buf, sym_reg) [
                                 // Advance to '('
                                 to_par = 1;
                                 loop tpl:64 = 0 .. 64 [
-                                    if (to_par == 1) [
-                                        if (pos < tape_len) [
-                                            if (src_tape@1[pos] == 40) [
+                                    pick to_par == 1 [
+                                        pick pos < tape_len [
+                                            pick src_tape@1[pos] == 40 [
                                                 to_par = 0;
-                                            ] else [
-                                                if (src_tape@1[pos] == 10) [
+                                            ], _ [
+                                                pick src_tape@1[pos] == 10 [
                                                     curr_line = curr_line + 1;
                                                 ]
                                                 pos = pos + 1;
@@ -646,50 +640,46 @@ fn slim_audit_wrappers!(arena, src_tape, tape_len, diag_buf, sym_reg) [
                                     ]
                                 ]
 
-                                if ((is_entry == 0) & (pos < tape_len) & (src_tape@1[pos] == 40)) [
+                                pick (is_entry == 0) & (pos < tape_len) & (src_tape@1[pos] == 40) [
                                     pos = pos + 1;
                                     param_count = 0;
                                     p_scan_act = 1;
                                     loop psl:256 = 0 .. 256 [
-                                        if (p_scan_act == 1) [
-                                            if (pos < tape_len) [
+                                        pick p_scan_act == 1 [
+                                            pick pos < tape_len [
                                                 pch = src_tape@1[pos];
-                                                if (pch == 41) [
+                                                pick pch == 41 [
                                                     pos = pos + 1;
                                                     p_scan_act = 0;
-                                                ] else [
-                                                    if ((pch == 32) | (pch == 9) | (pch == 10) | (pch == 13) | (pch == 44)) [
-                                                        if (pch == 10) [
-                                                            curr_line = curr_line + 1;
-                                                        ]
-                                                        pos = pos + 1;
-                                                    ] else [
-                                                        if (slim_is_ident_char(pch) == 1) [
-                                                            p_ptr = src_tape + pos;
-                                                            p_len = 0;
-                                                            pla = 1;
-                                                            loop plk:64 = 0 .. 64 [
-                                                                if (pla == 1) [
-                                                                    if (pos < tape_len) [
-                                                                        if (slim_is_ident_char(src_tape@1[pos]) == 1) [
-                                                                            p_len = p_len + 1;
-                                                                            pos = pos + 1;
-                                                                        ] else [
-                                                                            pla = 0;
-                                                                        ]
-                                                                    ]
+                                                ], (pch == 32) | (pch == 9) | (pch == 10) | (pch == 13) | (pch == 44) [
+                                                    pick pch == 10 [
+                                                        curr_line = curr_line + 1;
+                                                    ]
+                                                    pos = pos + 1;
+                                                ], slim_is_ident_char(pch) == 1 [
+                                                    p_ptr = src_tape + pos;
+                                                    p_len = 0;
+                                                    pla = 1;
+                                                    loop plk:64 = 0 .. 64 [
+                                                        pick pla == 1 [
+                                                            pick pos < tape_len [
+                                                                pick slim_is_ident_char(src_tape@1[pos]) == 1 [
+                                                                    p_len = p_len + 1;
+                                                                    pos = pos + 1;
+                                                                ], _ [
+                                                                    pla = 0;
                                                                 ]
                                                             ]
-                                                            if (param_count < MAX_AUDIT_PARAMS) [
-                                                                poff = param_count * 2;
-                                                                param_table@[(poff + 0)] = p_ptr;
-                                                                param_table@[(poff + 1)] = p_len;
-                                                                param_count = param_count + 1;
-                                                            ]
-                                                        ] else [
-                                                            pos = pos + 1;
                                                         ]
                                                     ]
+                                                    pick param_count < MAX_AUDIT_PARAMS [
+                                                        poff = param_count * 2;
+                                                        param_table@[(poff + 0)] = p_ptr;
+                                                        param_table@[(poff + 1)] = p_len;
+                                                        param_count = param_count + 1;
+                                                    ]
+                                                ], _ [
+                                                    pos = pos + 1;
                                                 ]
                                             ]
                                         ]
@@ -698,12 +688,12 @@ fn slim_audit_wrappers!(arena, src_tape, tape_len, diag_buf, sym_reg) [
                                     // Advance to '['
                                     to_brk = 1;
                                     loop tbl:64 = 0 .. 64 [
-                                        if (to_brk == 1) [
-                                            if (pos < tape_len) [
-                                                if (src_tape@1[pos] == 91) [
+                                        pick to_brk == 1 [
+                                            pick pos < tape_len [
+                                                pick src_tape@1[pos] == 91 [
                                                     to_brk = 0;
-                                                ] else [
-                                                    if (src_tape@1[pos] == 10) [
+                                                ], _ [
+                                                    pick src_tape@1[pos] == 10 [
                                                         curr_line = curr_line + 1;
                                                     ]
                                                     pos = pos + 1;
@@ -712,7 +702,7 @@ fn slim_audit_wrappers!(arena, src_tape, tape_len, diag_buf, sym_reg) [
                                         ]
                                     ]
 
-                                    if ((pos < tape_len) & (src_tape@1[pos] == 91)) [
+                                    pick (pos < tape_len) & (src_tape@1[pos] == 91) [
                                         pos = pos + 1;
                                         body_depth = 1;
                                         semi_count = 0;
@@ -728,23 +718,23 @@ fn slim_audit_wrappers!(arena, src_tape, tape_len, diag_buf, sym_reg) [
                                         ret_var_len  = 0;
 
                                         loop bscan:100000 = 0 .. 100000 [
-                                            if ((body_depth > 0) & (pos < tape_len)) [
+                                            pick (body_depth > 0) & (pos < tape_len) [
                                                 bch = src_tape@1[pos];
-                                                if (bch == 10) [
+                                                pick bch == 10 [
                                                     curr_line = curr_line + 1;
                                                 ]
 
                                                 // Skip comments
-                                                if ((bch == 47) & ((pos + 1) < tape_len)) [
-                                                    if (src_tape@1[pos + 1] == 47) [
+                                                pick (bch == 47) & ((pos + 1) < tape_len) [
+                                                    pick src_tape@1[pos + 1] == 47 [
                                                         bsc = 1;
                                                         loop bsck:10000 = 0 .. 10000 [
-                                                            if (bsc == 1) [
-                                                                if (pos < tape_len) [
-                                                                    if (src_tape@1[pos] == 10) [
+                                                            pick bsc == 1 [
+                                                                pick pos < tape_len [
+                                                                    pick src_tape@1[pos] == 10 [
                                                                         curr_line = curr_line + 1;
                                                                         bsc = 0;
-                                                                    ] else [
+                                                                    ], _ [
                                                                         pos = pos + 1;
                                                                     ]
                                                                 ]
@@ -753,80 +743,80 @@ fn slim_audit_wrappers!(arena, src_tape, tape_len, diag_buf, sym_reg) [
                                                     ]
                                                 ]
 
-                                                if (bch == 91) [
+                                                pick bch == 91 [
                                                     body_depth = body_depth + 1;
                                                     is_helper  = 1;
                                                 ]
-                                                if (bch == 93) [
+                                                pick bch == 93 [
                                                     body_depth = body_depth - 1;
                                                 ]
 
-                                                if (body_depth == 1) [
-                                                    if (bch == 59) [
+                                                pick body_depth == 1 [
+                                                    pick bch == 59 [
                                                         semi_count = semi_count + 1;
-                                                        if (semi_count > 2) [
+                                                        pick semi_count > 2 [
                                                             is_helper = 1;
                                                         ]
                                                     ]
                                                     // Memory access '@' -> Helper!
-                                                    if (bch == 64) [
+                                                    pick bch == 64 [
                                                         is_helper = 1;
                                                     ]
                                                     // Operators -> Helper!
-                                                    if ((bch == 43) | (bch == 42) | (bch == 37) | (bch == 94)) [
+                                                    pick (bch == 43) | (bch == 42) | (bch == 37) | (bch == 94) [
                                                         is_helper = 1;
                                                     ]
-                                                    if ((bch == 38) | (bch == 124) | (bch == 60) | (bch == 62) | (bch == 45)) [
+                                                    pick (bch == 38) | (bch == 124) | (bch == 60) | (bch == 62) | (bch == 45) [
                                                         is_helper = 1;
                                                     ]
-                                                    if (bch == 61) [
-                                                        if ((pos + 1) < tape_len) [
-                                                            if (src_tape@1[pos + 1] == 61) [
+                                                    pick bch == 61 [
+                                                        pick (pos + 1) < tape_len [
+                                                            pick src_tape@1[pos + 1] == 61 [
                                                                 is_helper = 1;
-                                                            ] else [
+                                                            ], _ [
                                                                 assign_count = assign_count + 1;
-                                                                if (assign_count > 1) [
+                                                                pick assign_count > 1 [
                                                                     is_helper = 1;
                                                                 ]
                                                             ]
                                                         ]
                                                     ]
-                                                    if (bch == 33) [
-                                                        if ((pos + 1) < tape_len) [
-                                                            if (src_tape@1[pos + 1] == 61) [
+                                                    pick bch == 33 [
+                                                        pick (pos + 1) < tape_len [
+                                                            pick src_tape@1[pos + 1] == 61 [
                                                                 is_helper = 1;
                                                             ]
                                                         ]
                                                     ]
 
                                                     // Detect 'ret' (114, 101, 116)
-                                                    if ((bch == 114) & ((pos + 3) < tape_len)) [
-                                                        if ((src_tape@1[pos + 1] == 101) & (src_tape@1[pos + 2] == 116) & (src_tape@1[pos + 3] == 32)) [
+                                                    pick (bch == 114) & ((pos + 3) < tape_len) [
+                                                        pick (src_tape@1[pos + 1] == 101) & (src_tape@1[pos + 2] == 116) & (src_tape@1[pos + 3] == 32) [
                                                             r_after = pos + 4;
                                                             r_act = 1;
                                                             loop ral:32 = 0 .. 32 [
-                                                                if (r_act == 1) [
-                                                                    if (r_after < tape_len) [
+                                                                pick r_act == 1 [
+                                                                    pick r_after < tape_len [
                                                                         rc = src_tape@1[r_after];
-                                                                        if ((rc == 32) | (rc == 9)) [
+                                                                        pick (rc == 32) | (rc == 9) [
                                                                             r_after = r_after + 1;
-                                                                        ] else [
+                                                                        ], _ [
                                                                             r_act = 0;
                                                                         ]
                                                                     ]
                                                                 ]
                                                             ]
-                                                            if (r_after < tape_len) [
+                                                            pick r_after < tape_len [
                                                                 ret_var_ptr = src_tape + r_after;
                                                                 ret_var_len = 0;
                                                                 rv_act = 1;
                                                                 loop rvl:64 = 0 .. 64 [
-                                                                    if (rv_act == 1) [
-                                                                        if (r_after < tape_len) [
-                                                                            if (slim_is_ident_char(src_tape@1[r_after]) == 1) [
+                                                                    pick rv_act == 1 [
+                                                                        pick r_after < tape_len [
+                                                                            pick slim_is_ident_char(src_tape@1[r_after]) == 1 [
                                                                                 ret_var_len = ret_var_len + 1;
                                                                                 r_after = r_after + 1;
-                                                                            ] else [
+                                                                            ], _ [
                                                                                 rv_act = 0;
                                                                             ]
                                                                         ]
@@ -837,24 +827,24 @@ fn slim_audit_wrappers!(arena, src_tape, tape_len, diag_buf, sym_reg) [
                                                     ]
 
                                                     // Function call in body
-                                                    if (slim_is_ident_char(bch) == 1) [
+                                                    pick slim_is_ident_char(bch) == 1 [
                                                         t_ptr = src_tape + pos;
                                                         t_len = 0;
                                                         ta_act = 1;
                                                         loop tal:64 = 0 .. 64 [
-                                                            if (ta_act == 1) [
-                                                                if (pos < tape_len) [
-                                                                    if (slim_is_ident_char(src_tape@1[pos]) == 1) [
+                                                            pick ta_act == 1 [
+                                                                pick pos < tape_len [
+                                                                    pick slim_is_ident_char(src_tape@1[pos]) == 1 [
                                                                         t_len = t_len + 1;
                                                                         pos = pos + 1;
-                                                                    ] else [
+                                                                    ], _ [
                                                                         ta_act = 0;
                                                                     ]
                                                                 ]
                                                             ]
                                                         ]
 
-                                                        if ((pos < tape_len) & (src_tape@1[pos] == 40)) [
+                                                        pick (pos < tape_len) & (src_tape@1[pos] == 40) [
                                                             call_count = call_count + 1;
                                                             call_target_ptr = t_ptr;
                                                             call_target_len = t_len;
@@ -863,46 +853,42 @@ fn slim_audit_wrappers!(arena, src_tape, tape_len, diag_buf, sym_reg) [
 
                                                             arg_act = 1;
                                                             loop asl:256 = 0 .. 256 [
-                                                                if (arg_act == 1) [
-                                                                    if (pos < tape_len) [
+                                                                pick arg_act == 1 [
+                                                                    pick pos < tape_len [
                                                                         ach = src_tape@1[pos];
-                                                                        if (ach == 41) [
+                                                                        pick ach == 41 [
                                                                             pos = pos + 1;
                                                                             arg_act = 0;
-                                                                        ] else [
-                                                                            if ((ach == 32) | (ach == 9) | (ach == 10) | (ach == 13) | (ach == 44)) [
-                                                                                if (ach == 10) [
-                                                                                    curr_line = curr_line + 1;
-                                                                                ]
-                                                                                pos = pos + 1;
-                                                                            ] else [
-                                                                                if (slim_is_ident_char(ach) == 1) [
-                                                                                    a_ptr = src_tape + pos;
-                                                                                    a_len = 0;
-                                                                                    ala = 1;
-                                                                                    loop alk:64 = 0 .. 64 [
-                                                                                        if (ala == 1) [
-                                                                                            if (pos < tape_len) [
-                                                                                                if (slim_is_ident_char(src_tape@1[pos]) == 1) [
-                                                                                                    a_len = a_len + 1;
-                                                                                                    pos = pos + 1;
-                                                                                                ] else [
-                                                                                                    ala = 0;
-                                                                                                ]
-                                                                                            ]
+                                                                        ], (ach == 32) | (ach == 9) | (ach == 10) | (ach == 13) | (ach == 44) [
+                                                                            pick ach == 10 [
+                                                                                curr_line = curr_line + 1;
+                                                                            ]
+                                                                            pos = pos + 1;
+                                                                        ], slim_is_ident_char(ach) == 1 [
+                                                                            a_ptr = src_tape + pos;
+                                                                            a_len = 0;
+                                                                            ala = 1;
+                                                                            loop alk:64 = 0 .. 64 [
+                                                                                pick ala == 1 [
+                                                                                    pick pos < tape_len [
+                                                                                        pick slim_is_ident_char(src_tape@1[pos]) == 1 [
+                                                                                            a_len = a_len + 1;
+                                                                                            pos = pos + 1;
+                                                                                        ], _ [
+                                                                                            ala = 0;
                                                                                         ]
                                                                                     ]
-                                                                                    if (arg_count < MAX_AUDIT_PARAMS) [
-                                                                                        aoff = arg_count * 2;
-                                                                                        arg_table@[(aoff + 0)] = a_ptr;
-                                                                                        arg_table@[(aoff + 1)] = a_len;
-                                                                                        arg_count = arg_count + 1;
-                                                                                    ]
-                                                                                ] else [
-                                                                                    is_helper = 1;
-                                                                                    pos = pos + 1;
                                                                                 ]
                                                                             ]
+                                                                            pick arg_count < MAX_AUDIT_PARAMS [
+                                                                                aoff = arg_count * 2;
+                                                                                arg_table@[(aoff + 0)] = a_ptr;
+                                                                                arg_table@[(aoff + 1)] = a_len;
+                                                                                arg_count = arg_count + 1;
+                                                                            ]
+                                                                        ], _ [
+                                                                            is_helper = 1;
+                                                                            pos = pos + 1;
                                                                         ]
                                                                     ]
                                                                 ]
@@ -915,9 +901,9 @@ fn slim_audit_wrappers!(arena, src_tape, tape_len, diag_buf, sym_reg) [
                                         ]
 
                                         // Wrapper validation
-                                        if ((is_helper == 0) & (call_count == 1) & (arg_count == param_count)) [
+                                        pick (is_helper == 0) & (call_count == 1) & (arg_count == param_count) [
                                             is_ext = slim_is_extern!(extern_table, extern_count, call_target_ptr, call_target_len);
-                                            if (is_ext == 0) [
+                                            pick is_ext == 0 [
                                                 args_match = 1;
                                                 loop ck:16 = 0 .. param_count [
                                                     poff = ck * 2;
@@ -926,12 +912,12 @@ fn slim_audit_wrappers!(arena, src_tape, tape_len, diag_buf, sym_reg) [
                                                     plen = param_table@[(poff + 1)];
                                                     aptr = arg_table@[(aoff + 0)];
                                                     alen = arg_table@[(aoff + 1)];
-                                                    if (slim_names_match!(pptr, plen, aptr, alen) == 0) [
+                                                    pick slim_names_match!(pptr, plen, aptr, alen) == 0 [
                                                         args_match = 0;
                                                     ]
                                                 ]
 
-                                                if (args_match == 1) [
+                                                pick args_match == 1 [
                                                     diag_buf@[452] = curr_file;
                                                     diag_emit_tag!(diag_buf, TAG_WRAPPER, fn_line, fn_name_ptr, fn_name_len);
                                                     violations = violations + 1;
@@ -970,44 +956,44 @@ fn slim_audit_scopes!(arena, src_tape, tape_len, diag_buf, sym_reg) [
     fn_body_start = 0;
     i = 0;
     loop step:10000000 = 0 .. tape_len [
-        if (i < tape_len) [
+        pick i < tape_len [
             ch = src_tape@1[i];
-            if (ch == 10) [
+            pick ch == 10 [
                 curr_line = curr_line + 1;
             ]
 
-            if ((file_count > 1) & (file_table != 0)) [
+            pick (file_count > 1) & (file_table != 0) [
                 f_end_idx = (curr_file * 4) + 3;
                 f_end = file_table@[f_end_idx];
-                if ((!(i < f_end)) & ((curr_file + 1) < file_count)) [
+                pick (!(i < f_end)) & ((curr_file + 1) < file_count) [
                     curr_file = curr_file + 1;
                     curr_line = 1;
                 ]
             ]
 
-            if (ch == 91) [
-                if (file_depth == 0) [
+            pick ch == 91 [
+                pick file_depth == 0 [
                     fn_body_start = i + 1;
                 ]
                 file_depth = file_depth + 1;
             ]
-            if (ch == 93) [
-                if (file_depth > 0) [
+            pick ch == 93 [
+                pick file_depth > 0 [
                     file_depth = file_depth - 1;
                 ]
             ]
 
             // Skip comments
-            if ((ch == 47) & ((i + 1) < tape_len)) [
-                if (src_tape@1[i + 1] == 47) [
+            pick (ch == 47) & ((i + 1) < tape_len) [
+                pick src_tape@1[i + 1] == 47 [
                     sc_act = 1;
                     loop sc:1000000 = 0 .. tape_len [
-                        if (sc_act == 1) [
-                            if (i < tape_len) [
-                                if (src_tape@1[i] == 10) [
+                        pick sc_act == 1 [
+                            pick i < tape_len [
+                                pick src_tape@1[i] == 10 [
                                     curr_line = curr_line + 1;
                                     sc_act = 0;
-                                ] else [
+                                ], _ [
                                     i = i + 1;
                                 ]
                             ]
@@ -1017,11 +1003,11 @@ fn slim_audit_scopes!(arena, src_tape, tape_len, diag_buf, sym_reg) [
             ]
 
             // Variable assignment: '<ident> = '
-            if (slim_is_ident_start(ch) == 1) [
+            pick slim_is_ident_start(ch) == 1 [
                 is_mem_store = 0;
-                if (i > 0) [
+                pick i > 0 [
                     prev_c = src_tape@1[i - 1];
-                    if ((prev_c == 64) | (prev_c == 46)) [
+                    pick (prev_c == 64) | (prev_c == 46) [
                         is_mem_store = 1;
                     ]
                 ]
@@ -1031,19 +1017,19 @@ fn slim_audit_scopes!(arena, src_tape, tape_len, diag_buf, sym_reg) [
                 bk_pos = i;
                 bk_act = 1;
                 loop bk:32 = 0 .. 32 [
-                    if (bk_act == 1) [
-                        if (bk_pos > 0) [
+                    pick bk_act == 1 [
+                        pick bk_pos > 0 [
                             pb = src_tape@1[bk_pos - 1];
-                            if ((pb == 32) | (pb == 9)) [
+                            pick (pb == 32) | (pb == 9) [
                                 bk_pos = bk_pos - 1;
-                            ] else [
+                            ], _ [
                                 bk_act = 0;
                             ]
                         ]
                     ]
                 ]
-                if (bk_pos > 4) [
-                    if ((src_tape@1[bk_pos - 5] == 99) & (src_tape@1[bk_pos - 4] == 111) & (src_tape@1[bk_pos - 3] == 110) & (src_tape@1[bk_pos - 2] == 115) & (src_tape@1[bk_pos - 1] == 116)) [
+                pick bk_pos > 4 [
+                    pick (src_tape@1[bk_pos - 5] == 99) & (src_tape@1[bk_pos - 4] == 111) & (src_tape@1[bk_pos - 3] == 110) & (src_tape@1[bk_pos - 2] == 115) & (src_tape@1[bk_pos - 1] == 116) [
                         is_const = 1;
                     ]
                 ]
@@ -1052,12 +1038,12 @@ fn slim_audit_scopes!(arena, src_tape, tape_len, diag_buf, sym_reg) [
                 var_len = 0;
                 vl_act  = 1;
                 loop vl:128 = 0 .. 128 [
-                    if (vl_act == 1) [
-                        if ((i + vl) < tape_len) [
+                    pick vl_act == 1 [
+                        pick (i + vl) < tape_len [
                             vc = src_tape@1[i + vl];
-                            if (slim_is_ident_char(vc) == 1) [
+                            pick slim_is_ident_char(vc) == 1 [
                                 var_len = var_len + 1;
-                            ] else [
+                            ], _ [
                                 vl_act = 0;
                             ]
                         ]
@@ -1065,8 +1051,8 @@ fn slim_audit_scopes!(arena, src_tape, tape_len, diag_buf, sym_reg) [
                 ]
 
                 is_wildcard = 0;
-                if (var_len == 1) [
-                    if (var_ptr@1[0] == 95) [
+                pick var_len == 1 [
+                    pick var_ptr@1[0] == 95 [
                         is_wildcard = 1;
                     ]
                 ]
@@ -1074,11 +1060,11 @@ fn slim_audit_scopes!(arena, src_tape, tape_len, diag_buf, sym_reg) [
                 after_v = i + var_len;
                 spa_act = 1;
                 loop sp:64 = 0 .. 64 [
-                    if (spa_act == 1) [
-                        if (after_v < tape_len) [
-                            if (src_tape@1[after_v] == 32) [
+                    pick spa_act == 1 [
+                        pick after_v < tape_len [
+                            pick src_tape@1[after_v] == 32 [
                                 after_v = after_v + 1;
-                            ] else [
+                            ], _ [
                                 spa_act = 0;
                             ]
                         ]
@@ -1086,17 +1072,17 @@ fn slim_audit_scopes!(arena, src_tape, tape_len, diag_buf, sym_reg) [
                 ]
 
                 is_assign = 0;
-                if (after_v < tape_len) [
-                    if (src_tape@1[after_v] == 61) [
-                        if ((after_v + 1) < tape_len) [
-                            if (src_tape@1[after_v + 1] != 61) [
+                pick after_v < tape_len [
+                    pick src_tape@1[after_v] == 61 [
+                        pick (after_v + 1) < tape_len [
+                            pick src_tape@1[after_v + 1] != 61 [
                                 is_assign = 1;
                             ]
                         ]
                     ]
                 ]
 
-                if ((is_assign == 1) & (is_mem_store == 0) & (is_const == 0) & (is_wildcard == 0) & (file_depth > 0)) [
+                pick (is_assign == 1) & (is_mem_store == 0) & (is_const == 0) & (is_wildcard == 0) & (file_depth > 0) [
                     assign_line = curr_line;
                     scan_depth = file_depth;
                     scan_end = after_v + 1;
@@ -1105,19 +1091,19 @@ fn slim_audit_scopes!(arena, src_tape, tape_len, diag_buf, sym_reg) [
                     branch_seen = 0;
 
                     loop sc_scan:50000 = 0 .. 50000 [
-                        if ((scan_depth > 0) & (scan_end < tape_len)) [
+                        pick (scan_depth > 0) & (scan_end < tape_len) [
                             sch = src_tape@1[scan_end];
 
                             // Skip comments
-                            if ((sch == 47) & ((scan_end + 1) < tape_len)) [
-                                if (src_tape@1[scan_end + 1] == 47) [
+                            pick (sch == 47) & ((scan_end + 1) < tape_len) [
+                                pick src_tape@1[scan_end + 1] == 47 [
                                     ssc = 1;
                                     loop ssck:10000 = 0 .. 10000 [
-                                        if (ssc == 1) [
-                                            if (scan_end < tape_len) [
-                                                if (src_tape@1[scan_end] == 10) [
+                                        pick ssc == 1 [
+                                            pick scan_end < tape_len [
+                                                pick src_tape@1[scan_end] == 10 [
                                                     ssc = 0;
-                                                ] else [
+                                                ], _ [
                                                     scan_end = scan_end + 1;
                                                 ]
                                             ]
@@ -1126,46 +1112,46 @@ fn slim_audit_scopes!(arena, src_tape, tape_len, diag_buf, sym_reg) [
                                 ]
                             ]
 
-                            if (sch == 91) [
-                                if (scan_depth == file_depth) [
+                            pick sch == 91 [
+                                pick scan_depth == file_depth [
                                     branch_seen = 1;
                                 ]
                                 scan_depth = scan_depth + 1;
                             ]
-                            if (sch == 93) [
+                            pick sch == 93 [
                                 scan_depth = scan_depth - 1;
-                                if (scan_depth < file_depth) [
+                                pick scan_depth < file_depth [
                                     branch_seen = 1;
                                 ]
                             ]
 
-                            if (slim_is_ident_char(sch) == 1) [
+                            pick slim_is_ident_char(sch) == 1 [
                                 ref_ptr = src_tape + scan_end;
                                 ref_len = 0;
                                 r_act   = 1;
                                 loop rl:128 = 0 .. 128 [
-                                    if (r_act == 1) [
-                                        if ((scan_end + rl) < tape_len) [
+                                    pick r_act == 1 [
+                                        pick (scan_end + rl) < tape_len [
                                             rc = src_tape@1[scan_end + rl];
-                                            if (slim_is_ident_char(rc) == 1) [
+                                            pick slim_is_ident_char(rc) == 1 [
                                                 ref_len = ref_len + 1;
-                                            ] else [
+                                            ], _ [
                                                 r_act = 0;
                                             ]
                                         ]
                                     ]
                                 ]
 
-                                if (slim_names_match!(var_ptr, var_len, ref_ptr, ref_len) == 1) [
+                                pick slim_names_match!(var_ptr, var_len, ref_ptr, ref_len) == 1 [
                                     // Check if this reference is a write (LHS) or a read (RHS/call/return)
                                     after_ref = scan_end + ref_len;
                                     ref_spa = 1;
                                     loop rsp:32 = 0 .. 32 [
-                                        if (ref_spa == 1) [
-                                            if (after_ref < tape_len) [
-                                                if (src_tape@1[after_ref] == 32) [
+                                        pick ref_spa == 1 [
+                                            pick after_ref < tape_len [
+                                                pick src_tape@1[after_ref] == 32 [
                                                     after_ref = after_ref + 1;
-                                                ] else [
+                                                ], _ [
                                                     ref_spa = 0;
                                                 ]
                                             ]
@@ -1173,109 +1159,105 @@ fn slim_audit_scopes!(arena, src_tape, tape_len, diag_buf, sym_reg) [
                                     ]
 
                                     is_next_write = 0;
-                                    if (after_ref < tape_len) [
-                                        if (src_tape@1[after_ref] == 61) [
-                                            if ((after_ref + 1) < tape_len) [
-                                                if (src_tape@1[after_ref + 1] != 61) [
+                                    pick after_ref < tape_len [
+                                        pick src_tape@1[after_ref] == 61 [
+                                            pick (after_ref + 1) < tape_len [
+                                                pick src_tape@1[after_ref + 1] != 61 [
                                                     is_next_write = 1;
                                                 ]
                                             ]
                                         ]
                                     ]
 
-                                    if (is_next_write == 1) [
+                                    pick is_next_write == 1 [
                                         // Check if variable is read in the RHS of this assignment
                                         rhs_read = 0;
                                         rhs_pos = after_ref + 1;
                                         rhs_act = 1;
                                         loop rscan:1000 = 0 .. 1000 [
-                                            if (rhs_act == 1) [
-                                                if (rhs_pos < tape_len) [
+                                            pick rhs_act == 1 [
+                                                pick rhs_pos < tape_len [
                                                     rch = src_tape@1[rhs_pos];
-                                                    if ((rch == 59) | (rch == 10) | (rch == 91) | (rch == 93)) [
+                                                    pick (rch == 59) | (rch == 10) | (rch == 91) | (rch == 93) [
                                                         rhs_act = 0;
-                                                    ] else [
-                                                        if (slim_is_ident_char(rch) == 1) [
-                                                            r_id_ptr = src_tape + rhs_pos;
-                                                            r_id_len = 0;
-                                                            r_id_act = 1;
-                                                            loop ril:128 = 0 .. 128 [
-                                                                if (r_id_act == 1) [
-                                                                    if ((rhs_pos + ril) < tape_len) [
-                                                                        r_c2 = src_tape@1[rhs_pos + ril];
-                                                                        if (slim_is_ident_char(r_c2) == 1) [
-                                                                            r_id_len = r_id_len + 1;
-                                                                        ] else [
-                                                                            r_id_act = 0;
-                                                                        ]
+                                                    ], slim_is_ident_char(rch) == 1 [
+                                                        r_id_ptr = src_tape + rhs_pos;
+                                                        r_id_len = 0;
+                                                        r_id_act = 1;
+                                                        loop ril:128 = 0 .. 128 [
+                                                            pick r_id_act == 1 [
+                                                                pick (rhs_pos + ril) < tape_len [
+                                                                    r_c2 = src_tape@1[rhs_pos + ril];
+                                                                    pick slim_is_ident_char(r_c2) == 1 [
+                                                                        r_id_len = r_id_len + 1;
+                                                                    ], _ [
+                                                                        r_id_act = 0;
                                                                     ]
                                                                 ]
                                                             ]
-                                                            if (slim_names_match!(var_ptr, var_len, r_id_ptr, r_id_len) == 1) [
-                                                                rhs_read = 1;
-                                                            ]
-                                                            rhs_pos = rhs_pos + r_id_len;
-                                                        ] else [
-                                                            rhs_pos = rhs_pos + 1;
                                                         ]
+                                                        pick slim_names_match!(var_ptr, var_len, r_id_ptr, r_id_len) == 1 [
+                                                            rhs_read = 1;
+                                                        ]
+                                                        rhs_pos = rhs_pos + r_id_len;
+                                                    ], _ [
+                                                        rhs_pos = rhs_pos + 1;
                                                     ]
-                                                ] else [
+                                                ], _ [
                                                     rhs_act = 0;
                                                 ]
                                             ]
                                         ]
 
-                                        if (rhs_read == 1) [
+                                        pick rhs_read == 1 [
                                             is_read = 1;
-                                        ] else [
-                                            if ((is_read == 0) & (scan_depth == file_depth) & (branch_seen == 0)) [
-                                                is_dead_overwrite = 1;
-                                            ]
+                                        ], (is_read == 0) & (scan_depth == file_depth) & (branch_seen == 0) [
+                                        is_dead_overwrite = 1;
                                         ]
-                                    ] else [
+                                    ], _ [
                                         is_read = 1;
                                     ]
                                 ]
 
                                 scan_end = scan_end + ref_len;
-                            ] else [
+                            ], _ [
                                 scan_end = scan_end + 1;
                             ]
                         ]
                     ]
 
-                    if (is_read == 0) [
+                    pick is_read == 0 [
                         // Check if variable was read earlier in function (loop-carried state)
                         back_pos = fn_body_start;
                         loop b_scan:50000 = 0 .. 50000 [
-                            if ((back_pos < i) & (is_read == 0)) [
+                            pick (back_pos < i) & (is_read == 0) [
                                 bch = src_tape@1[back_pos];
-                                if (slim_is_ident_char(bch) == 1) [
+                                pick slim_is_ident_char(bch) == 1 [
                                     b_ref_ptr = src_tape + back_pos;
                                     b_ref_len = 0;
                                     b_act = 1;
                                     loop bl:128 = 0 .. 128 [
-                                        if (b_act == 1) [
-                                            if ((back_pos + bl) < i) [
+                                        pick b_act == 1 [
+                                            pick (back_pos + bl) < i [
                                                 bc = src_tape@1[back_pos + bl];
-                                                if (slim_is_ident_char(bc) == 1) [
+                                                pick slim_is_ident_char(bc) == 1 [
                                                     b_ref_len = b_ref_len + 1;
-                                                ] else [
+                                                ], _ [
                                                     b_act = 0;
                                                 ]
                                             ]
                                         ]
                                     ]
 
-                                    if (slim_names_match!(var_ptr, var_len, b_ref_ptr, b_ref_len) == 1) [
+                                    pick slim_names_match!(var_ptr, var_len, b_ref_ptr, b_ref_len) == 1 [
                                         b_after = back_pos + b_ref_len;
                                         b_spa = 1;
                                         loop bsp:32 = 0 .. 32 [
-                                            if (b_spa == 1) [
-                                                if (b_after < i) [
-                                                    if (src_tape@1[b_after] == 32) [
+                                            pick b_spa == 1 [
+                                                pick b_after < i [
+                                                    pick src_tape@1[b_after] == 32 [
                                                         b_after = b_after + 1;
-                                                    ] else [
+                                                    ], _ [
                                                         b_spa = 0;
                                                     ]
                                                 ]
@@ -1283,30 +1265,30 @@ fn slim_audit_scopes!(arena, src_tape, tape_len, diag_buf, sym_reg) [
                                         ]
 
                                         b_is_write = 0;
-                                        if (b_after < i) [
-                                            if (src_tape@1[b_after] == 61) [
-                                                if ((b_after + 1) < i) [
-                                                    if (src_tape@1[b_after + 1] != 61) [
+                                        pick b_after < i [
+                                            pick src_tape@1[b_after] == 61 [
+                                                pick (b_after + 1) < i [
+                                                    pick src_tape@1[b_after + 1] != 61 [
                                                         b_is_write = 1;
                                                     ]
                                                 ]
                                             ]
                                         ]
 
-                                        if (b_is_write == 0) [
+                                        pick b_is_write == 0 [
                                             is_read = 1;
                                         ]
                                     ]
 
                                     back_pos = back_pos + b_ref_len;
-                                ] else [
+                                ], _ [
                                     back_pos = back_pos + 1;
                                 ]
                             ]
                         ]
                     ]
 
-                    if ((is_read == 0) | (is_dead_overwrite == 1)) [
+                    pick (is_read == 0) | (is_dead_overwrite == 1) [
                         diag_buf@[452] = curr_file;
                         diag_emit_tag!(diag_buf, TAG_UNNECESSARY, assign_line, var_ptr, var_len);
                         violations = violations + 1;
@@ -1314,7 +1296,7 @@ fn slim_audit_scopes!(arena, src_tape, tape_len, diag_buf, sym_reg) [
                 ]
 
                 i = i + var_len;
-            ] else [
+            ], _ [
                 i = i + 1;
             ]
         ]

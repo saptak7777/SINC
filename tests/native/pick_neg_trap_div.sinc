@@ -1,0 +1,9 @@
+// COMPILE_ERROR: 14
+fn f(a, d) [
+    ret pick 0 [ a / d [ d != 0 ] ];
+]
+
+fn main() [
+    ret f(10, 2);
+]
+

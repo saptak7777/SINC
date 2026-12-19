@@ -2,9 +2,9 @@
 fn main() [
     a = 9;
     b = 4;
-    if (a > b) [
+    pick a > b [
         ret 17;
-    ] else [
+    ], _ [
         ret 3;
     ]
 ]

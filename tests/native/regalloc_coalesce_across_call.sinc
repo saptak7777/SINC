@@ -5,7 +5,7 @@ extern fn mmap!();
 fn mut_leaf(u, v, w) [
     u = u + 2;
     v = v - w;
-    if (u > v) [
+    pick u > v [
         ret u * 2 + w;
     ]
     ret v + (u >> 1);
@@ -35,9 +35,9 @@ fn main!() [
     z = 4;
     acc = 3;
     x = x ^ (y + 1);
-    if (x == y) [
+    pick x == y [
         acc = acc + 2;
-    ] else [
+    ], _ [
         acc = acc - 2;
     ]
     x = x >> 2;

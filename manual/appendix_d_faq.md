@@ -115,12 +115,12 @@ fn update_simulation!(world_arena, count) [
 ## Q3: How does FFI work with SINC's custom SPINE ABI? Isn't an assembly bridge slow?
 
 ### The Question:
-*"SINC uses its own internal SPINE ABI (passing args in RAX, RCX, RDX...) instead of Linux System V ABI (RDI, RSI, RDX...). Doesn't translating between them cause massive overhead?"*
+*"SINC uses its own internal SPINE ABI (passing args in RCX, RDX, RBX, RSI...) instead of Linux System V ABI (RDI, RSI, RDX...). Doesn't translating between them cause massive overhead?"*
 
 ### The Empirical Evidence:
 SINC's FFI is **sub-10 nanosecond fast** because argument passing occurs entirely in CPU registers with **zero memory copies, zero stack spills, and zero marshaling**:
 
-1. **C $\to$ SINC**: In C, a 3-instruction inline assembly wrapper loads C arguments into SINC's parameter registers (`%rax`, `%rcx`, `%rdx`, `%rbx`) and issues `call *%func`. The return value is in `%rax` in both ABIs, requiring zero translation upon return.
+1. **C $\to$ SINC**: In C, a 3-instruction inline assembly wrapper loads C arguments into SINC's parameter registers (`%rcx`, `%rdx`, `%rbx`, `%rsi`...) and issues `call *%func`. The return value is in `%rax` in both ABIs, requiring zero translation upon return.
 2. **SINC $\to$ C (`extern fn`)**: SINC emits calls to a **Reverse 32-Byte Stride Thunk Table** placed directly before the code payload (`code_start - 32 * extern_index`). A 16-byte bridge thunk translates registers and jumps to the host C function.
 
 ### Live Benchmark Results on Native Hardware:
@@ -166,13 +166,13 @@ To keep SINC's Pratt expression parser **strictly single-pass with exactly one t
 
 | Mathematical Condition | How to Write in SINC | Why It Works |
 | :--- | :--- | :--- |
-| **$x < y$** | `if (x < y) [ ... ]` | Native single-pass token (`T_LT = 32`) |
-| **$x > y$** | `if (x > y) [ ... ]` | Native single-pass token (`T_GT = 33`) |
-| **$x == y$** | `if (x == y) [ ... ]` | Native single-pass token (`T_EQ = 30`) |
-| **$x \neq y$** | `if (x != y) [ ... ]` | Native single-pass token (`T_NE = 31`) |
-| **$x \le y$** | `if (x < y + 1) [ ... ]` | Integer math: $x \le y \iff x < y + 1$ |
-| **$x \ge y$** | `if (x > y - 1) [ ... ]` | Integer math: $x \ge y \iff x > y - 1$ |
-| **Explicit Or** | `if ((x < y) \| (x == y)) [ ... ]` | Bitwise logical combination |
+| **$x < y$** | `pick x < y [ ... ]` | Native single-pass token (`T_LT = 118`) |
+| **$x > y$** | `pick x > y [ ... ]` | Native single-pass token (`T_GT = 119`) |
+| **$x == y$** | `pick x == y [ ... ]` | Native single-pass token (`T_EQ = 129`) |
+| **$x \neq y$** | `pick x != y [ ... ]` | Native single-pass token (`T_NE = 132`) |
+| **$x \le y$** | `pick x < y + 1 [ ... ]` | Integer math: $x \le y \iff x < y + 1$ |
+| **$x \ge y$** | `pick x > y - 1 [ ... ]` | Integer math: $x \ge y \iff x > y - 1$ |
+| **Explicit Or** | `pick (x < y) \| (x == y) [ ... ]` | Bitwise logical combination |
 
 ---
 
@@ -226,7 +226,7 @@ In SINC:
 
 ### The Philosophy: Direct Hardware Simplicity
 1. **Direct Machine Code Emission**:
-   By emitting x86-64 machine code directly without external dependencies, the entire SINC compiler is **`~71 KB`** (`72,953 B` `sinc.elf`, `3,538` LOC in `sinc/`) and compiles itself in **~4 milliseconds** (~4 to 5.5 ms wall-clock / ~3.4 ms CPU user time).
+   By emitting x86-64 machine code directly without external dependencies, the entire SINC compiler is **`~70 KB`** (`72,075 B` `sinc.elf`, `3,484` LOC in `sinc/`) and compiles itself in **~4 milliseconds** (~4 to 5.5 ms wall-clock / ~3.4 ms CPU user time).
 2. **Hardware SIB Optimization**:
    x86-64 features native Scale-Index-Base (SIB) memory addressing (`[base + index * 8 + disp]`), executing SINC array indexing in **1 physical clock cycle**. ARM requires multiple instructions to achieve the same result.
 3. **Strong Total Store Ordering (TSO)**:
@@ -266,7 +266,7 @@ Modern AI models frequently generate code with memory bugs or compile errors due
 
 ### SINC Eliminates Ambiguity for AI and Humans Alike:
 1. **Zero Syntactic Ambiguity**: There is only one canonical way to loop, index, or declare functions.
-2. **Linear by Default**: Every allocated resource is uniquely owned. Unconsumed resources or accidental reuse are halted at compile time.
+2. **Disjoint Handles (`:N@` + `~`)**: Silent `:N@` handle aliasing (`b = a` or `f!(a, a)`) is halted at compile time (Exit `8`) unless explicitly overridden with `~`.
 3. **Compile-Time Bounds Checking**: Buffer bounds (`buf:N`) are proven statically, catching out-of-bounds access before machine code is generated.
 4. **Fast Feedback**: SINC compiles in milliseconds, allowing rapid iterative verification.
 

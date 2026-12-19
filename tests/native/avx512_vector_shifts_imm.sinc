@@ -18,7 +18,7 @@ fn run_shifts!(arr:64@) [
     loop k:64 = 0 .. 64 [
         init_val = k + 1;
         expected = (init_val << 3) >> 1;
-        if (arr@[k] != expected) [
+        pick arr@[k] != expected [
             ret 1;
         ]
     ]

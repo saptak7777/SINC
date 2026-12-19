@@ -23,7 +23,7 @@ No imports, no type labels, no setup. Every value is a 64-bit CPU word.
 
 ## Compiling & Running
 
-In `v0.0.3`, compilation stays simple and manual — no package manager or heavy build frameworks, just clean binaries following `<input> <output>` conventions (`./converter`, `bin/converter`, or `/tmp/converter`).
+In `v0.0.4`, compilation stays simple and manual — no package manager or heavy build frameworks, just clean binaries following `<input> <output>` conventions (`./converter`, `bin/converter`, or `/tmp/converter`).
 
 You can compile SINC programs either as single standalone files via `./bin/sinc` (which runs `bin/trg_encode` and `bin/sinc.elf`), or as multi-file projects via `./bin/staff` with a `build.staff` manifest.
 
@@ -102,5 +102,5 @@ fn main!() [
 ]
 ```
 
-Why square brackets? To keep the lexer and parser as simple and fast as possible. Using square brackets `[ ... ]` for blocks and keeping keywords down to just **7** allows the compiler to parse directly to the flat IR tape with 1-token lookahead at over **1,000,000 lines per second**.
+Why square brackets? To keep the lexer and parser as simple and fast as possible. Using square brackets `[ ... ]` for blocks and keeping keywords down to just **6** (`const`, `extern`, `fn`, `loop`, `pick`, `ret`) allows the compiler to parse directly to the flat IR tape with 1-token lookahead at over **1,000,000 lines per second**.
 

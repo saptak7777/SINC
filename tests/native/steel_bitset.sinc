@@ -77,7 +77,7 @@ fn arena_alloc!(arena, bytes) [
     aligned_bytes = ((bytes + 7) >> 3) << 3;
     current_next = arena@[1];
     limit = arena@[2];
-    if (current_next + aligned_bytes > limit) [ ret 0; ]
+    pick current_next + aligned_bytes > limit [ ret 0; ]
     arena@[1] = current_next + aligned_bytes;
     ret current_next;
 ]
@@ -105,10 +105,10 @@ fn main!() [
     bitset_intersect!(bs_and, bs2, 2);
     
     val = 0;
-    if (bitset_test!(bs_and, 5) == 1) [ val = val + 100; ]
-    if (bitset_test!(bs_and, 63) == 0) [ val = val + 20; ]
-    if (bitset_test!(bs_and, 70) == 0) [ val = val + 15; ]
-    if (bitset_test!(bs_and, 80) == 0) [ val = val + 12; ]
+    pick bitset_test!(bs_and, 5) == 1 [ val = val + 100; ]
+    pick bitset_test!(bs_and, 63) == 0 [ val = val + 20; ]
+    pick bitset_test!(bs_and, 70) == 0 [ val = val + 15; ]
+    pick bitset_test!(bs_and, 80) == 0 [ val = val + 12; ]
     
     ret val;
 ]

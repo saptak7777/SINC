@@ -1,6 +1,6 @@
 fn main() [
     loop i = 0 .. 10 [
-        if (i % 4 == 0) [
+        pick i % 4 == 0 [
             ret 1;
         ]
     ]

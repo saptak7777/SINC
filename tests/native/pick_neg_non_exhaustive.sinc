@@ -1,0 +1,9 @@
+// COMPILE_ERROR: 5
+fn f(c) [
+    pick c == 1 [ ret 1; ]
+]
+
+fn main() [
+    ret f(1);
+]
+

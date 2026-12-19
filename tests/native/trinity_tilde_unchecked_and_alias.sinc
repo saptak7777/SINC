@@ -9,7 +9,7 @@ fn sum_pair!(a:4@, b:4@) [
 
 fn main!() [
     p = mmap!(0, 4096, 3, 34, -1, 0);
-    if p < 1 [
+    pick p < 1 [
         ret 1;
     ]
     a:4@ = p~;

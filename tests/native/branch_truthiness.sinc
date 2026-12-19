@@ -1,9 +1,9 @@
 // EXPECT: 19
 fn main() [
     value = 3;
-    if (value) [
+    pick value [
         ret 19;
-    ] else [
+    ], _ [
         ret 2;
     ]
 ]

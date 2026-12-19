@@ -135,7 +135,7 @@ def build_golden_baseline(sinc_bin, packager_bin, packager_o):
     bug_meta = {}
 
     # Bug 1: Loop Syntax Error tape corruption
-    b1_src = "fn main() [\n    loop i = 0 .. 10 [\n        if (i % 4 == 0) [\n            ret 1;\n        ]\n    ]\n    ret 0;\n]"
+    b1_src = "fn main() [\n    loop i = 0 .. 10 [\n        pick i % 4 == 0 [\n            ret 1;\n        ]\n    ]\n    ret 0;\n]"
     b1_path = os.path.join(bug_dir, "bug1_loop_syntax_err.sinc")
     with open(b1_path, "w") as f: f.write(b1_src + "\n")
     res1 = subprocess.run([sinc_bin, b1_path, "/tmp/bug1.safe"], capture_output=True)
@@ -155,7 +155,7 @@ def build_golden_baseline(sinc_bin, packager_bin, packager_o):
     }
 
     # Bug 3: SAR Negative Right Shift
-    b3_src = "fn main() [\n    val = -100;\n    shifted = val >> 2;\n    if (shifted == -25) [\n        ret 42;\n    ]\n    ret 99;\n]"
+    b3_src = "fn main() [\n    val = -100;\n    shifted = val >> 2;\n    pick shifted == -25 [\n        ret 42;\n    ]\n    ret 99;\n]"
     b3_path = os.path.join(bug_dir, "bug3_sar_negative.sinc")
     b3_safe = os.path.join(bug_dir, "bug3_sar_negative.safe")
     b3_elf = os.path.join(bug_dir, "bug3_sar_negative.elf")
@@ -176,7 +176,7 @@ def build_golden_baseline(sinc_bin, packager_bin, packager_o):
     }
 
     # Bug 4: BMI variable SAR shift
-    b4_src = "fn test_variable_sar(val, amt) [\n    ret val >> amt;\n]\n\nfn main() [\n    z = -100;\n    t3 = test_variable_sar(z, 2);\n    if (t3 == -25) [\n        ret 10;\n    ]\n    ret 90;\n]"
+    b4_src = "fn test_variable_sar(val, amt) [\n    ret val >> amt;\n]\n\nfn main() [\n    z = -100;\n    t3 = test_variable_sar(z, 2);\n    pick t3 == -25 [\n        ret 10;\n    ]\n    ret 90;\n]"
     b4_path = os.path.join(bug_dir, "bug4_bmi_sar_variable.sinc")
     b4_safe = os.path.join(bug_dir, "bug4_bmi_sar_variable.safe")
     b4_elf = os.path.join(bug_dir, "bug4_bmi_sar_variable.elf")

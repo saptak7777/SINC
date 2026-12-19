@@ -67,7 +67,7 @@ fn bitset_copy!(dst_words, src_words, num_words) [
 
 fn bitset_is_empty!(words, num_words) [
     loop i:1000000 = 0 .. num_words [
-        if (words@[i] != 0) [
+        pick words@[i] != 0 [
             ret 0;
         ]
     ]

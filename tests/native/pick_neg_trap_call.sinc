@@ -1,0 +1,13 @@
+// COMPILE_ERROR: 14
+fn g!() [
+    ret 1;
+]
+
+fn f!(c) [
+    ret pick 0 [ g!() [ c ] ];
+]
+
+fn main!() [
+    ret f!(1);
+]
+

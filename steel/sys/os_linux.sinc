@@ -20,7 +20,7 @@ const STEEL_TIOCGWINSZ        = 21523; // 0x5413
 fn steel_tty_raw!(termios_buf, termios_saved) [
     // 1. Save original termios attributes (5 words / 36 bytes)
     res = sys_ioctl!(0, STEEL_TCGETS, termios_saved);
-    if (res < 0) [ ret res; ]
+    pick res < 0 [ ret res; ]
 
     // 2. Clone into working buffer
     loop i:5 = 0 .. 5 [
@@ -49,7 +49,7 @@ fn steel_tty_raw!(termios_buf, termios_saved) [
 // 2. Non-Blocking TTY Mode: Polled single-character input (VMIN=0, VTIME=0)
 fn steel_tty_nonblocking!(termios_buf, termios_saved) [
     res = sys_ioctl!(0, STEEL_TCGETS, termios_saved);
-    if (res < 0) [ ret res; ]
+    pick res < 0 [ ret res; ]
 
     loop i:5 = 0 .. 5 [
         termios_buf@[i] = termios_saved@[i];
@@ -105,28 +105,24 @@ fn os_trg_to_path!(trg_path, trg_len, out_ascii) [
     loop i:256 = 0 .. trg_len [
         b = trg_path@1[i];
         ch = b;
-        if (b < 26) [
+        pick b < 26 [
             ch = 65 + b;
-        ] else [
-            if (b < 52) [
-                ch = 97 + (b - 26);
-            ] else [
-                if (b < 62) [
-                    ch = 48 + (b - 52);
-                ] else [
-                    if (b == 115) [
-                        ch = 47;
-                    ]
-                    if (b == 253) [
-                        ch = 46;
-                    ]
-                    if (b == 243) [
-                        ch = 95;
-                    ]
-                    if (b == 113) [
-                        ch = 45;
-                    ]
-                ]
+        ], b < 52 [
+            ch = 97 + (b - 26);
+        ], b < 62 [
+            ch = 48 + (b - 52);
+        ], _ [
+            pick b == 115 [
+                ch = 47;
+            ]
+            pick b == 253 [
+                ch = 46;
+            ]
+            pick b == 243 [
+                ch = 95;
+            ]
+            pick b == 113 [
+                ch = 45;
             ]
         ]
         out_ascii@1[i] = ch;

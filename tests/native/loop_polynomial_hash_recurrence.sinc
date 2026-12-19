@@ -17,7 +17,7 @@ fn main!() [
         buf@[i] = i + 1;
     ]
     res = poly_hash!(buf);
-    if (res != 8127774300890145924) [
+    pick res != 8127774300890145924 [
         ret 107;
     ]
     ret 42;
