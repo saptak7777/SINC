@@ -1,3 +1,3 @@
-Commit: 84761815fced6425a0a90f7fd1e3f6f814a7be48
-Short: 8476181
-Message: v0.0.3: unified ~ & @1[i] syntax, parse_loop! SSOT, unified .safe flags, Rule 15 cleanup & docs
+Commit: 6728c59184ceebd5e60f31b3ee62ba200c0a199d
+Short: 6728c59
+Message: v0.0.4: unified Option A & comma-chained pick, erls.sinc removed, tape_copy_remap_4!, verified docs & FFI
